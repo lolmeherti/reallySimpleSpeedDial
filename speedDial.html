@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed Dial</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e0f11;
+    --panel: #14161a;
+    --card: #181b1f;
+    --card-hi: #1e2227;
+    --line: #2c333c;
+    --line-hi: #3c4756;
+    --text: #eef0f4;
+    --muted: #9aa4b1;
+    --faint: #8b95a3;
+    --accent: #a9bcff;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: rgba(169, 188, 255, .28); color: #f2f6ff; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 460px at 50% -190px, rgba(128, 152, 214, .10), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { margin: 0 auto; padding: 16px clamp(16px, 3vw, 36px) 10px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, calc(720px * var(--z))) minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 12px; }
+  .tools { grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 8px; }
+  .searchbar { grid-column: 2; grid-row: 1; display: flex; justify-content: center; margin: 0; }
+  .search {
+    display: flex; align-items: center; gap: calc(12px * var(--z));
+    width: 100%; max-width: calc(720px * var(--z));
+    padding: calc(13px * var(--z)) calc(20px * var(--z));
+    border: 1px solid rgba(169, 188, 255, .28); border-radius: 999px;
+    background: linear-gradient(180deg, #181e29, #12161c);
+    color: #b9c5d8;
+    font: inherit; font-size: calc(15.5px * var(--z)); text-align: left;
+    cursor: text;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .32), 0 0 36px rgba(120, 146, 226, .11);
+  }
+  .search:hover { border-color: rgba(169, 188, 255, .50); background: linear-gradient(180deg, #1b2230, #141922); box-shadow: 0 12px 38px rgba(0, 0, 0, .34), 0 0 46px rgba(120, 146, 226, .17); }
+  .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .search > svg { flex: 0 0 auto; width: calc(19px * var(--z)); height: calc(19px * var(--z)); color: #a9baf4; }
+  .search .ph { flex: 1; color: #b9c5d8; }
+  kbd.k {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: calc(20px * var(--z)); height: calc(20px * var(--z)); padding: 0 calc(5px * var(--z));
+    border: 1px solid rgba(169, 188, 255, .36); border-radius: calc(6px * var(--z));
+    background: transparent; color: #c5d1e9;
+    font: calc(10.5px * var(--z))/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .spot {
+    position: fixed; inset: 0; z-index: 90;
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 15vh 20px 20px;
+    background: rgba(5, 6, 8, .62);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+  .spot-panel {
+    width: min(calc(680px * var(--z)), 100%); max-height: 70vh;
+    display: flex; flex-direction: column;
+    background: #151a21; border: 1px solid rgba(169, 188, 255, .28); border-radius: calc(20px * var(--z));
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .65), 0 0 90px rgba(110, 136, 220, .15); overflow: hidden;
+    animation: spotin .12s ease-out;
+  }
+  @keyframes spotin { from { opacity: 0; transform: translateY(-8px) scale(.985); } to { opacity: 1; transform: none; } }
+  .spot-head { display: flex; align-items: center; gap: calc(12px * var(--z)); padding: calc(16px * var(--z)) calc(18px * var(--z)); border-bottom: 1px solid rgba(169, 188, 255, .16); background: linear-gradient(180deg, rgba(169, 188, 255, .10), rgba(169, 188, 255, 0)); }
+  .spot-head > svg { flex: 0 0 auto; width: calc(32px * var(--z)); height: calc(32px * var(--z)); color: #a9baf4; }
+  .spot-head input { flex: 1; min-width: 0; padding: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: calc(18px * var(--z)); }
+  .spot-head input::placeholder { color: #9fb0c8; }
+  .spot-list { position: relative; overflow-y: auto; padding: calc(6px * var(--z)); }
+  .spot-item { display: flex; align-items: center; gap: calc(12px * var(--z)); padding: calc(8px * var(--z)) calc(12px * var(--z)); border-radius: calc(11px * var(--z)); cursor: pointer; }
+  .spot-item.sel { background: rgba(169, 188, 255, .14); box-shadow: inset 0 0 0 1px rgba(169, 188, 255, .42); }
+  .spot-item .ico { flex: 0 0 calc(32px * var(--z)); width: calc(32px * var(--z)); height: calc(32px * var(--z)); border-radius: calc(9px * var(--z)); }
+  .spot-item .ico img { width: calc(18px * var(--z)); height: calc(18px * var(--z)); }
+  .spot-item .ico.mono { font-size: calc(14px * var(--z)); }
+  .spot-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+  .spot-nm { font-size: calc(13.5px * var(--z)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spot-sub { font-size: calc(10.5px * var(--z)); color: #a9b4c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spot-kws { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .spot-kw { display: inline-flex; align-items: center; max-width: 100%; padding: 0 7px; border-radius: 999px; border: 1px solid rgba(169, 188, 255, .34); background: rgba(169, 188, 255, .13); color: #d5ddff; font-size: calc(10px * var(--z)); line-height: 1.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spot-grp { flex: 0 0 auto; font-size: calc(10px * var(--z)); text-transform: uppercase; letter-spacing: .14em; color: var(--faint); }
+  .spot-gicon { flex: 0 0 calc(32px * var(--z)); width: calc(32px * var(--z)); height: calc(32px * var(--z)); border-radius: calc(9px * var(--z)); display: grid; place-items: center; background: #eef0f4; color: #1a1d21; font-size: calc(16px * var(--z)); font-weight: 700; }
+  .spot-gicon.spot-url { background: #2b3a52; color: #cfe0ff; }
+  .spot-gicon.spot-cmd { background: rgba(169, 188, 255, .18); color: #dfe7ff; border: 1px solid rgba(169, 188, 255, .35); }
+  .spot-gicon svg { display: block; width: calc(16px * var(--z)); height: calc(16px * var(--z)); }
+  .spot-gicon.spot-grpicon { background: rgba(169, 188, 255, .10); color: #cfdaff; border: 1px solid rgba(169, 188, 255, .28); font-size: calc(13px * var(--z)); }
+  .spot-empty { padding: calc(8px * var(--z)) calc(12px * var(--z)); font-size: calc(12px * var(--z)); color: #b6c2d4; }
+  .spot-info { padding: calc(9px * var(--z)) calc(12px * var(--z)); display: flex; flex-direction: column; gap: calc(2px * var(--z)); }
+  .spot-info .spot-sub { white-space: normal; line-height: 1.35; }
+  .spot-foot { display: flex; gap: calc(16px * var(--z)); padding: calc(9px * var(--z)) calc(18px * var(--z)); border-top: 1px solid rgba(169, 188, 255, .14); font-size: calc(11px * var(--z)); color: var(--muted); }
+  .spot-foot span { display: inline-flex; align-items: center; gap: calc(5px * var(--z)); }
+  body.spot-open { overflow: hidden; }
+  .spot-panel:focus-within { border-color: rgba(169, 188, 255, .42); }
+  .legend {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: calc(7px * var(--z)) calc(14px * var(--z));
+    width: fit-content; max-width: 100%;
+    min-height: calc(48px * var(--z) + 2px);
+    margin: calc(2px * var(--z)) auto calc(18px * var(--z));
+    padding: calc(8px * var(--z)) calc(14px * var(--z));
+    border: 1px solid rgba(169, 188, 255, .15); border-radius: calc(13px * var(--z));
+    background: rgba(169, 188, 255, .035);
+    color: #9dabc0; font-size: calc(10.5px * var(--z)); line-height: 1.4;
+    animation: legendin .18s ease-out;
+  }
+  body.editing .searchbar { display: none; }
+  body.editing .top { display: flex; align-items: center; gap: calc(12px * var(--z)); }
+  body.editing .legend { flex: 1 1 auto; min-width: 0; width: auto; max-width: none; margin: 0; min-height: calc(48px * var(--z) + 2px); justify-content: flex-start; }
+  body.editing .tools { margin-left: auto; }
+  @keyframes legendin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .legend .lg-title { display: inline-flex; align-items: center; gap: 6px; color: #e2e9ff; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; font-size: calc(9.5px * var(--z)); }
+  .legend .lg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(169, 188, 255, .85); }
+  .legend .lg-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend .lg-item b { color: #dfe7ff; font-weight: 600; }
+  .legend .lg-item svg { width: calc(13px * var(--z)); height: calc(13px * var(--z)); color: #a9baf4; flex: 0 0 auto; }
+  .ibtn {
+    height: 36px; padding: 0 13px; border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background: rgba(255, 255, 255, .04);
+    color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; letter-spacing: .01em;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    transition: background .16s, border-color .16s, color .16s;
+  }
+  .ibtn:hover { background: rgba(255, 255, 255, .085); border-color: rgba(255, 255, 255, .15); }
+  .ibtn:active { background: rgba(255, 255, 255, .06); }
+  .ibtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ibtn .ic { width: 14px; height: 14px; flex: 0 0 auto; opacity: .8; }
+  .ibtn.square { width: 36px; padding: 0; justify-content: center; }
+  .ibtn.square svg { width: 18px; height: 18px; opacity: .85; }
+  .ibtn.on, .ibtn.primary {
+    background: rgba(169, 188, 255, .15);
+    border-color: rgba(169, 188, 255, .40);
+    color: #dfe7ff;
+  }
+  .ibtn.on:hover, .ibtn.primary:hover { background: rgba(169, 188, 255, .23); border-color: rgba(169, 188, 255, .55); }
+  .ibtn .ic-check { display: none; }
+  .ibtn.on .ic-pencil { display: none; }
+  .ibtn.on .ic-check { display: block; }
+  .ibtn:disabled { opacity: .38; cursor: default; }
+  .ibtn:disabled:hover { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .08); }
+  [hidden] { display: none !important; }
+  .group { position: relative; margin-bottom: 4px; }
+  .group-head { display: flex; align-items: center; gap: 12px; margin: 0 2px 2px; padding-right: 34px; user-select: none; }
+  .group-head h2 { margin: 0; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); }
+  .group-head .rule { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .gbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px;
+    background: transparent; color: var(--muted); cursor: pointer;
+    opacity: .7; transition: opacity .15s, color .15s, background .15s;
+  }
+  .gbtn svg { width: 15px; height: 15px; display: block; }
+  .group:hover .gbtn, .gbtn:focus-visible { opacity: 1; }
+  .gbtn:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
+  .gbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .tile {
+    position: relative;
+    display: flex; align-items: center; gap: 12px; padding: 12px 12px; min-height: 68px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    text-decoration: none; color: inherit;
+    transition: background .15s, border-color .15s;
+  }
+  .tile:hover { background: var(--card-hi); border-color: var(--line-hi); }
+  .tile:active { background: #232830; }
+  .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  body.editing .tile { border-color: rgba(169, 188, 255, .28); box-shadow: inset 0 0 0 1px rgba(169, 188, 255, .05); cursor: grab; }
+  body.editing .tile:hover { border-color: rgba(169, 188, 255, .65); }
+  body.editing .group-head { cursor: grab; }
+  body.editing .grid { cursor: grab; }
+  body.editing .slot { cursor: grab; }
+  body.drag-active, body.drag-active * { cursor: grabbing !important; }
+  body.editing .group-head .grip { display: inline-flex; }
+  body.editing .group:hover .group-head h2 { color: #e2e9ff; }
+  .grip { display: none; align-items: center; justify-content: center; width: 12px; height: 16px; margin-right: -3px; color: rgba(169, 188, 255, .60); }
+  .grip svg { width: 12px; height: 16px; display: block; }
+  .tile.dragging {
+    background: #232a34;
+    border: 1px dashed rgba(169, 188, 255, .55);
+    box-shadow: inset 0 0 0 1px rgba(169, 188, 255, .08);
+  }
+  body.editing .tile.dragging { background: #232a34; border: 1px dashed rgba(169, 188, 255, .55); }
+  .slot { min-height: calc(68px * var(--z)); border-radius: calc(14px * var(--z)); visibility: hidden; }
+  body.editing .slot { visibility: visible; border: 1px dashed rgba(169, 188, 255, .22); background: rgba(169, 188, 255, .025); }
+  body.drag-active .slot { border-color: rgba(169, 188, 255, .45); background: rgba(169, 188, 255, .055); }
+  body.editing .slot.drop-hover { border-color: rgba(169, 188, 255, .85); border-style: solid; background: rgba(169, 188, 255, .14); }
+  .tile.dragging:hover { transform: none; }
+  .tile.dragging > * { visibility: hidden; }
+  .tile.holding { border-color: #5a6b9a; }
+  .tile.holding::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: var(--accent);
+    transform-origin: left center; transform: scaleX(0);
+    animation: holdfill var(--holddur, 1s) linear forwards;
+    pointer-events: none;
+  }
+  @keyframes holdfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .drag-preview { opacity: .96; pointer-events: none; box-shadow: 0 14px 34px rgba(0, 0, 0, .55); border-color: #52607a; }
+  body.drag-active { user-select: none; -webkit-user-select: none; }
+  .group-dragging { opacity: .55; }
+  .addtile {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: 0; right: 0; margin: 0; width: 26px; height: 26px; padding: 0;
+    border: 0; border-radius: 7px; background: transparent; color: var(--muted);
+    cursor: pointer; opacity: .7; transition: opacity .15s, color .15s, background .15s;
+  }
+  .addtile svg { width: 15px; height: 15px; display: block; }
+  .group:hover .addtile, .addtile:focus-visible { opacity: 1; }
+  .addtile:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
+  .addtile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .ico {
+    flex: 0 0 38px; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+    background: #1f242a; border: 1px solid #2b3138; overflow: hidden;
+  }
+  .ico img { width: 22px; height: 22px; object-fit: contain; display: block; }
+  .ico.mono {
+    font-size: 16px; font-weight: 650;
+    background: hsl(var(--h, 220) 24% 19%);
+    color: hsl(var(--h, 220) 64% 79%);
+    border: 1px solid hsl(var(--h, 220) 22% 28%);
+  }
+  .txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .nm { font-size: 13.5px; font-weight: 600; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .host { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .ctx {
+    position: fixed; z-index: 60; min-width: 170px; padding: 5px;
+    background: #1b1f25; border: 1px solid var(--line-hi); border-radius: 11px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+  }
+  .ctx button {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    color: var(--text); font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 7px; cursor: pointer;
+  }
+  .ctx button:hover, .ctx button:focus-visible { background: #252b33; outline: none; }
+  .ctx button.danger { color: #ff9b9b; }
+  .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+  .ctx button.ctx-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .ctx-toggle .ctx-lbl { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .ctx-toggle .ctx-sub { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .sw { position: relative; flex: 0 0 auto; width: 32px; height: 18px; border-radius: 999px; background: #2a313c; box-shadow: inset 0 0 0 1px var(--line-hi); transition: background .16s, box-shadow .16s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #93a0b5; transition: transform .16s, background .16s; }
+  .sw.on { background: rgba(169, 188, 255, .32); box-shadow: inset 0 0 0 1px rgba(169, 188, 255, .55); }
+  .sw.on::after { transform: translateX(14px); background: #e8edff; }
+  dialog.editor {
+    border: 1px solid var(--line-hi); border-radius: 16px; background: #16191d; color: var(--text);
+    padding: 0; width: min(480px, calc(100vw - 28px));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  }
+  dialog.editor::backdrop { background: rgba(5, 6, 8, .62); }
+  dialog.editor form { display: flex; flex-direction: column; gap: 11px; padding: 20px; }
+  dialog.editor h2 { margin: 0 0 3px; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--muted); letter-spacing: .02em; position: relative; }
+  .field input, .field select {
+    background: #101317; border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px;
+    color: var(--text); font: inherit; font-size: 13.5px; outline: none;
+  }
+  .field input:focus { border-color: #46536a; }
+  .selwrap { position: relative; }
+  .selbtn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #101317; border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px 9px 10px;
+    color: var(--text); font: inherit; font-size: 13.5px; outline: none; text-align: left; cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .selbtn:hover { border-color: #3d4a5f; background-color: #12161c; }
+  .selbtn:focus-visible, .selbtn[aria-expanded="true"] { border-color: #46536a; }
+  .selbtn .selval { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .selbtn .selchev { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted); }
+  .sellist {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 40;
+    max-height: 240px; overflow-y: auto; padding: 5px;
+    background: #151a21; border: 1px solid var(--line-hi); border-radius: 11px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .6);
+  }
+  .sellist[hidden] { display: none; }
+  .selopt {
+    display: block; width: 100%; text-align: left; border: 0; border-radius: 7px;
+    background: transparent; color: var(--text); font: inherit; font-size: 13px;
+    padding: 7px 10px; cursor: pointer; outline: none;
+  }
+  .selopt:hover, .selopt:focus-visible { background: rgba(169, 188, 255, .14); color: #eef2ff; }
+  .selopt.sel { color: #cdd8ff; }
+  .selopt.sel::after { content: "\2713"; float: right; color: var(--muted); font-size: 11px; }
+  .hint { font-size: 11px; color: var(--faint); margin: -5px 0 0; }
+  .err { color: #ff9b9b; font-size: 12px; min-height: 14px; }
+  .actions { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+  .btn {
+    background: rgba(255, 255, 255, .05); color: var(--text); border: 1px solid rgba(255, 255, 255, .1);
+    padding: 8px 14px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .17); }
+  .btn.primary { background: rgba(169, 188, 255, .16); border-color: rgba(169, 188, 255, .42); color: #dfe7ff; }
+  .btn.primary:hover { background: rgba(169, 188, 255, .24); }
+  .btn.danger { background: transparent; border-color: transparent; color: #ff9c9c; padding-left: 8px; }
+  .btn.danger:hover { background: rgba(255, 90, 90, .09); }
+  .actions .grow { flex: 1; }
+  :root { --z: 1; }
+  .wrap { padding: calc(16px * var(--z)) calc(clamp(16px, 3vw, 36px) * var(--z)) calc(10px * var(--z)); }
+  .top { gap: calc(12px * var(--z)); margin-bottom: calc(12px * var(--z)); }
+  .tools { gap: calc(8px * var(--z)); }
+  .ibtn { height: calc(36px * var(--z)); padding: 0 calc(13px * var(--z)); border-radius: calc(10px * var(--z)); font-size: calc(12.5px * var(--z)); }
+  .ibtn .ic { width: calc(14px * var(--z)); height: calc(14px * var(--z)); }
+  .ibtn.square { width: calc(36px * var(--z)); }
+  .ibtn.square svg { width: calc(18px * var(--z)); height: calc(18px * var(--z)); }
+  .group { margin-bottom: calc(4px * var(--z)); }
+  .group-head { gap: calc(12px * var(--z)); margin: 0 calc(2px * var(--z)) calc(2px * var(--z)); padding-right: calc(34px * var(--z)); }
+  .group-head h2 { font-size: calc(10px * var(--z)); }
+  .grip { width: calc(12px * var(--z)); height: calc(16px * var(--z)); }
+  .grip svg { width: calc(12px * var(--z)); height: calc(16px * var(--z)); }
+  .gbtn { width: calc(26px * var(--z)); height: calc(26px * var(--z)); border-radius: calc(7px * var(--z)); }
+  .gbtn svg { width: calc(15px * var(--z)); height: calc(15px * var(--z)); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(calc(180px * var(--z)), 1fr)); gap: calc(8px * var(--z)); }
+  .tile { padding: calc(12px * var(--z)); min-height: calc(68px * var(--z)); border-radius: calc(14px * var(--z)); gap: calc(12px * var(--z)); }
+  .ico { flex-basis: calc(38px * var(--z)); width: calc(38px * var(--z)); height: calc(38px * var(--z)); border-radius: calc(11px * var(--z)); }
+  .ico img { width: calc(22px * var(--z)); height: calc(22px * var(--z)); }
+  .ico.mono { font-size: calc(16px * var(--z)); }
+  .txt { gap: calc(2px * var(--z)); }
+  .nm { font-size: calc(13.5px * var(--z)); }
+  .host { font-size: calc(10.5px * var(--z)); }
+  .addtile { width: calc(26px * var(--z)); height: calc(26px * var(--z)); border-radius: calc(7px * var(--z)); }
+  .addtile svg { width: calc(15px * var(--z)); height: calc(15px * var(--z)); }
+  .ctx { min-width: calc(170px * var(--z)); padding: calc(5px * var(--z)); border-radius: calc(11px * var(--z)); }
+  .ctx button { font-size: calc(13px * var(--z)); padding: calc(8px * var(--z)) calc(10px * var(--z)); border-radius: calc(7px * var(--z)); }
+  .ctx hr { margin: calc(4px * var(--z)) calc(6px * var(--z)); }
+  dialog.editor { border-radius: calc(16px * var(--z)); width: min(calc(480px * var(--z)), calc(100vw - 28px)); }
+  dialog.editor form { gap: calc(11px * var(--z)); padding: calc(20px * var(--z)); }
+  dialog.editor h2 { font-size: calc(16px * var(--z)); margin-bottom: calc(3px * var(--z)); }
+  .field { gap: calc(5px * var(--z)); font-size: calc(11.5px * var(--z)); }
+  .field input { border-radius: calc(9px * var(--z)); padding: calc(9px * var(--z)) calc(10px * var(--z)); font-size: calc(13.5px * var(--z)); }
+  .selbtn { border-radius: calc(9px * var(--z)); padding: calc(9px * var(--z)) calc(12px * var(--z)) calc(9px * var(--z)) calc(10px * var(--z)); font-size: calc(13.5px * var(--z)); }
+  .selbtn .selchev { width: calc(14px * var(--z)); height: calc(14px * var(--z)); }
+  .sellist { top: calc(100% + 6px * var(--z)); padding: calc(5px * var(--z)); border-radius: calc(11px * var(--z)); max-height: calc(240px * var(--z)); }
+  .selopt { font-size: calc(13px * var(--z)); padding: calc(7px * var(--z)) calc(10px * var(--z)); border-radius: calc(7px * var(--z)); }
+  .hint { font-size: calc(11px * var(--z)); }
+  .err { font-size: calc(12px * var(--z)); min-height: calc(14px * var(--z)); }
+  .btn { padding: calc(8px * var(--z)) calc(14px * var(--z)); border-radius: calc(10px * var(--z)); font-size: calc(13px * var(--z)); }
+  .actions { gap: calc(8px * var(--z)); }
+  @media (max-width: 1600px) {
+    .top { display: flex; flex-wrap: wrap; }
+    .tools { order: 1; margin-left: auto; }
+    .searchbar { order: 2; flex: 1 1 100%; margin: calc(8px * var(--z)) 0 calc(12px * var(--z)); }
+    body.editing .legend { order: 2; flex: 1 1 100%; margin: calc(8px * var(--z)) 0 calc(12px * var(--z)); }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 18px 14px 44px; }
+    .top { align-items: flex-start; gap: 14px; margin-bottom: 22px; }
+    .tools { width: 100%; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 9px; }
+    .tile { padding: 12px 12px; min-height: 68px; gap: 11px; }
+    .ico { flex-basis: 38px; width: 38px; height: 38px; border-radius: 11px; }
+    .ico img { width: 23px; height: 23px; }
+    .ico.mono { font-size: 15px; }
+    .nm { font-size: 13.5px; }
+    .host { font-size: 10.5px; }
+    .searchbar { margin: 0 0 14px; }
+    .search { gap: 10px; padding: 11px 16px; font-size: 14px; }
+    .search kbd.k { display: none; }
+    .legend { width: auto; max-width: none; margin: 2px 0 18px; justify-content: flex-start; gap: 6px 14px; padding: 10px 12px; }
+    .legend .lg-item { white-space: normal; }
+    .spot { padding: 8vh 10px 12px; }
+    .spot-panel { max-height: 80vh; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  #dropHint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 95;
+    display: none; align-items: center; gap: 10px; padding: 10px 20px; border-radius: 999px;
+    background: #1a2230; border: 1px solid rgba(169,188,255,.55); color: #eef2fb;
+    font-size: 14px; font-weight: 600; letter-spacing: .01em; white-space: nowrap;
+    box-shadow: 0 14px 40px rgba(0,0,0,.55), 0 0 30px rgba(120,146,226,.22); pointer-events: none; }
+  #dropHint b { color: #a9bcff; }
+  #dropHint .dim { color: #93a1b5; font-weight: 500; }
+  body.drop-arming #dropHint { display: flex; }
+</style>
+</head>
+<body>
+<div id="dropHint" role="status" aria-live="polite"><span>Drop the link on a slot</span><span class="dim">·</span><span class="dim">saves instantly</span></div>
+<div class="wrap">
+  <header class="top">
+    <div class="searchbar">
+      <button id="searchOpen" class="search" type="button" aria-label="Search shortcuts or the web — just start typing">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="9" cy="9" r="5.5"></circle><path d="M13.2 13.2 17 17"></path>
+        </svg>
+        <span class="ph">Just type to search…</span>
+        <kbd class="k">/</kbd>
+      </button>
+    </div>
+    <div class="legend" id="layoutLegend" hidden="">
+      <span class="lg-title"><span class="lg-dot"></span>Layout mode</span>
+      <span class="lg-item"><b>Drag cards</b> to reorder · drop on a group to move</span>
+      <span class="lg-item"><b>Drag group headers</b> to reorder groups</span>
+      <span class="lg-item"><b>Dashed boxes</b> = empty slots</span>
+      <span class="lg-item"><b>Right-click</b>: Edit · Duplicate · Delete</span>
+      <span class="lg-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg> rename · <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> add</span>
+      <span class="lg-item"><kbd class="k">Ctrl</kbd>+<kbd class="k">Z</kbd> undo</span>
+      <span class="lg-item"><b>Save</b> applies · <b>Cancel</b> discards</span>
+    </div>
+    <div class="tools">
+      <button id="editUndo" class="ibtn" type="button" title="Undo last change" hidden=""><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg><span class="lbl">Undo</span></button>
+      <button id="editCancel" class="ibtn" type="button" title="Discard all changes since entering Edit" hidden="">Cancel</button>
+      <button id="editBtn" class="ibtn" type="button" aria-pressed="false" title="Layout mode: drag to rearrange, edit and delete — changes are a draft until you press Save"><svg class="ic ic-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span class="lbl">Layout</span></button>
+      <button id="addBtn" class="ibtn primary" type="button" title="Add shortcut"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="lbl">Add</span></button>
+      <button id="moreBtn" class="ibtn square" type="button" title="More" aria-label="More" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg></button>
+    </div>
+  </header>
+
+
+
+  <main id="groups"></main>
+</div>
+
+<div id="ctx" class="ctx" role="menu" hidden=""></div>
+
+<div id="spot" class="spot" hidden="">
+  <div class="spot-panel" role="dialog" aria-modal="true" aria-label="Search shortcuts or the web">
+    <div class="spot-head">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+        <circle cx="9" cy="9" r="5.5"></circle><path d="M13.2 13.2 17 17"></path>
+      </svg>
+      <input id="spotQ" type="text" placeholder="Just type to search…" autocomplete="off" spellcheck="false" aria-label="Search shortcuts or the web">
+      <kbd class="k">Esc</kbd>
+    </div>
+    <div class="spot-list" id="spotList" role="listbox"></div>
+    <div class="spot-foot">
+      <span><kbd class="k">/</kbd> slash commands</span>
+      <span><kbd class="k">↑</kbd><kbd class="k">↓</kbd> move</span>
+      <span><kbd class="k">↵</kbd> open</span>
+      <span><kbd class="k">Ctrl</kbd>+<kbd class="k">↵</kbd> InPrivate</span>
+      <span><kbd class="k">Esc</kbd> close</span>
+    </div>
+  </div>
+</div>
+
+
+<dialog id="editor" class="editor">
+  <form id="editForm" novalidate="">
+    <h2 id="editTitle">Edit shortcut</h2>
+    <label class="field">Name
+      <input id="f-name" autocomplete="off">
+    </label>
+    <label class="field">URL
+      <input id="f-src" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">Keywords (optional)
+      <input id="f-keys" autocomplete="off" spellcheck="false" placeholder="extra search words — e.g. an email or alias, comma separated">
+    </label>
+      <div class="field">
+        <span class="flabel">Group</span>
+        <div class="selwrap">
+          <button type="button" class="selbtn" id="f-group-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="selval" id="f-group-val">Other</span>
+            <svg class="selchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+          <div class="sellist" id="f-group-list" role="listbox" hidden></div>
+        </div>
+      </div>
+    <label class="field" id="f-newgroup-field" hidden>New group name
+      <input id="f-group-new" autocomplete="off">
+    </label>
+    <label class="field">Icon URL (optional)
+      <input id="f-icon" autocomplete="off" spellcheck="false" placeholder="leave empty to use the site's favicon">
+    </label>
+    <div class="err" id="f-err"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="b-del">Delete</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="b-cancel">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="groupDlg" class="editor">
+  <form id="groupForm" novalidate="">
+    <h2 id="groupTitle">Group</h2>
+    <label class="field">Group name
+      <input id="g-name" autocomplete="off">
+    </label>
+    <p class="hint">Renaming moves every shortcut in that group with it.</p>
+    <div class="err" id="g-err"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="g-del">Delete group</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="g-cancel">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="importFile" accept=".json,application/json" hidden="">
+
+<script type="application/json" id="sd-defaults">[{"name":"Postbox","src":"https://mail.example.com","group":"Mail","keywords":"inbox, post@example.com"},{"name":"Relay Mail","src":"https://relay.example.com","group":"Mail"},{"name":"Archive Inbox","src":"https://archive.mail.example.com","group":"Mail"},{"name":"Streamline","src":"https://video.example.com","group":"Daily"},{"name":"Forum Feed","src":"https://forum.example.org","group":"Daily"},{"name":"Reader Digest","src":"https://digest.example.net","group":"Daily"},{"name":"Board Club","src":"https://chess.example.com","group":"Daily"},{"name":"Synth Chat","src":"https://chat.ai.example.com","group":"AI"},{"name":"Draft Studio","src":"https://studio.ai.example.com","group":"AI"},{"name":"Prompt Lab","src":"https://lab.ai.example.org","group":"AI"},{"name":"Model Hub","src":"https://models.ai.example.net","group":"AI"},{"name":"North Market","src":"https://shop.example.com","group":"Shopping"},{"name":"Key Vault Store","src":"https://keys.shop.example.org","group":"Shopping"},{"name":"Parcel Track","src":"https://track.example.net","group":"Shopping"},{"name":"Pulse","src":"https://pulse.example.com","group":"Social"},{"name":"Network Pro","src":"https://network.example.org","group":"Social"},{"name":"Market Brief","src":"https://markets.example.net","group":"Social"},{"name":"Whiteboard","src":"https://board.work.example.com","group":"Work"},{"name":"Ticket Desk","src":"https://tickets.work.example.com","group":"Work"},{"name":"Wiki Notes","src":"https://wiki.work.example.com","group":"Work"},{"name":"Sprint Calendar","src":"https://cal.work.example.net","group":"Work"},{"name":"Design Kit","src":"https://design.work.example.com","group":"Work"},{"name":"Code Forge","src":"https://git.dev.example.com","group":"Dev"},{"name":"CI Pipeline","src":"https://ci.dev.example.org","group":"Dev"},{"name":"Cluster Sync","src":"https://deploy.dev.example.net","group":"Dev"},{"name":"API Sandbox","src":"https://sandbox.dev.example.org","group":"Dev"},{"name":"Weather Map","src":"https://weather.example.net","group":"Other"},{"name":"Bookmark Notes","src":"https://notes.example.org","group":"Other"},{"name":"Photo Vault","src":"https://photos.example.com","group":"NAS"},{"name":"Seed Box","src":"https://seedbox.example.com","group":"NAS"},{"name":"Home Cinema","src":"https://cinema.example.com","group":"NAS"},{"name":"Doc Shelf","src":"https://docs.example.com","group":"NAS"},{"name":"Containers","src":"https://containers.example.com","group":"NAS"},{"name":"DNS Shield","src":"https://dns.example.com","group":"NAS"}]</script>
+<script>
+const ORIGINAL_DOC = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+const DEFAULT_LINKS = JSON.parse(byId("sd-defaults").textContent);
+
+const STORE_KEY = "speedDial.links.v1";
+const ICON_KEY = "speedDial.icons.v1";
+const GROUPS_KEY = "speedDial.groups.v1";
+
+function cloneDefaults() { return JSON.parse(JSON.stringify(DEFAULT_LINKS)); }
+
+let links = (() => {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { const a = JSON.parse(raw); if (Array.isArray(a)) return a; }
+  } catch (e) {}
+  return cloneDefaults();
+})();
+links.forEach((l) => { delete l.autologin; delete l.user; delete l.pass; });
+
+let editMode = false;
+let editDraft = null;
+let undoStack = [];
+
+function saveLinks() {
+  if (editMode) return true;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(links)); return true; }
+  catch (e) { return false; }
+}
+
+function deriveGroups() {
+  const out = [];
+  links.forEach((l) => {
+    const g = l.group || "Other";
+    if (out.indexOf(g) === -1) out.push(g);
+  });
+  return out;
+}
+
+let groupOrder = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem(GROUPS_KEY));
+    if (Array.isArray(a)) return a.filter((x) => { return typeof x === "string" && x; });
+  } catch (e) {}
+  return deriveGroups();
+})();
+links.forEach((l) => {
+  const g = l.group || "Other";
+  if (groupOrder.indexOf(g) === -1) groupOrder.push(g);
+});
+
+function saveGroups() {
+  if (editMode) return;
+  try { localStorage.setItem(GROUPS_KEY, JSON.stringify(groupOrder)); } catch (e) {}
+}
+
+function ensureSlots() {
+  const byG = {};
+  links.forEach((l) => { const g = l.group || "Other"; (byG[g] = byG[g] || []).push(l); });
+  Object.keys(byG).forEach((g) => {
+    const used = {};
+    byG[g].forEach((l) => {
+      const ok = typeof l.slot === "number" && l.slot >= 0 && Math.floor(l.slot) === l.slot && !used[l.slot];
+      if (ok) used[l.slot] = true; else l.slot = null;
+    });
+    let n = 0;
+    byG[g].forEach((l) => {
+      if (l.slot === null) { while (used[n]) n++; l.slot = n; used[n] = true; }
+    });
+  });
+}
+
+function endSlot(g) {
+  let m = -1;
+  links.forEach((l) => { if ((l.group || "Other") === g && typeof l.slot === "number") m = Math.max(m, l.slot); });
+  return m + 1;
+}
+
+function shiftSlots(g, from, delta) {
+  links.forEach((l) => { if ((l.group || "Other") === g && typeof l.slot === "number" && l.slot >= from) l.slot += delta; });
+}
+
+function closeSlot(g, slot) { shiftSlots(g, slot + 1, -1); }
+
+function gridCols() {
+  const root = byId("groups");
+  if (!root) return 1;
+  let z = 1;
+  try { z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--z")) || 1; } catch (e) {}
+  const min = 180 * z, gap = 8 * z;
+  const w = root.clientWidth || 1;
+  return Math.max(1, Math.floor((w + gap) / (min + gap)));
+}
+
+let iconMap = {};
+try { iconMap = JSON.parse(localStorage.getItem(ICON_KEY)) || {}; } catch (e) { iconMap = {}; }
+
+try {
+  localStorage.removeItem("speedDial.iconData.v1");
+  let pruned = false;
+  Object.keys(iconMap).forEach((h) => { if (String(iconMap[h]).indexOf("data:") === 0) { delete iconMap[h]; pruned = true; } });
+  if (pruned) localStorage.setItem("speedDial.icons.v1", JSON.stringify(iconMap));
+} catch (e) {}
+function saveIconMap() {
+  try { localStorage.setItem(ICON_KEY, JSON.stringify(iconMap)); } catch (e) {}
+}
+
+let googleFavicons = true;
+try { googleFavicons = localStorage.getItem("speedDial.googleFavicons.v1") !== "0"; } catch (e) {}
+function toggleGoogleFavicons() {
+  googleFavicons = !googleFavicons;
+  try { localStorage.setItem("speedDial.googleFavicons.v1", googleFavicons ? "1" : "0"); } catch (e) {}
+  iconMap = {};
+  saveIconMap();
+  render();
+}
+
+function nameFromUrl(url) {
+  try {
+    let h = new URL(url).host.replace(/^www\./, "").split(":")[0];
+    const parts = h.split(".");
+    let lab = parts[0] || h;
+    if (["www", "m", "mobile", "app"].indexOf(lab) !== -1 && parts.length > 1) lab = parts[1];
+    lab = lab.replace(/[-_]+/g, " ").trim() || h;
+    return lab.split(/\s+/).map((w) => { return w.charAt(0).toUpperCase() + w.slice(1); }).join(" ").slice(0, 80);
+  } catch (e) { return ""; }
+}
+
+function hostOf(url) {
+  try { return new URL(url).host.replace(/^www\./, ""); } catch (e) { return ""; }
+}
+function hueOf(text) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 360;
+  return h;
+}
+
+function mk(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function byId(id) { return document.getElementById(id); }
+
+function makeIcon(link) {
+  const box = mk("span", "ico");
+  const host = hostOf(link.src);
+  let origin = "";
+  try { origin = new URL(link.src).origin; } catch (e) {}
+
+  const cands = [];
+  function push(u) { if (u && cands.indexOf(u) === -1) cands.push(u); }
+
+  if (link.favicon) push(link.favicon);
+  const cachedIcon = iconMap[host];
+  if (cachedIcon && (googleFavicons || cachedIcon.indexOf("/s2/favicons") === -1)) push(cachedIcon);
+
+  const bareHost = host.split(":")[0];
+  const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(bareHost) || bareHost === "localhost" || bareHost.indexOf(".") === -1;
+  const demoHost = /(^|\.)example\.(com|org|net)$/.test(bareHost);
+  if (!isIp && !demoHost && googleFavicons) push("https://www.google.com/s2/favicons?sz=64&domain=" + encodeURIComponent(host));
+  if (origin && !demoHost) push(origin + "/favicon.ico");
+
+  function mono() {
+    box.className = "ico mono";
+    box.style.setProperty("--h", hueOf(link.name || "?"));
+    box.textContent = ((link.name || "?")[0] || "?").toUpperCase();
+  }
+  if (!cands.length) { mono(); return box; }
+
+  const img = document.createElement("img");
+  img.alt = "";
+  img.decoding = "async";
+  img.referrerPolicy = "no-referrer";
+  img.draggable = false;
+  let i = 0;
+
+  function next() {
+    i++;
+    if (i < cands.length) img.src = cands[i];
+    else { img.remove(); mono(); }
+  }
+  img.onload = () => {
+    if (!img.naturalWidth) { next(); return; }
+    if (iconMap[host] !== img.src) { iconMap[host] = img.src; saveIconMap(); }
+  };
+  img.onerror = next;
+
+  img.src = cands[0];
+  box.appendChild(img);
+  return box;
+}
+
+let ctxShownAt = 0;
+function hideCtx() { byId("ctx").hidden = true; }
+
+function showCtx(x, y, items, src) {
+  const c = byId("ctx");
+  c.dataset.src = src || "";
+  c.innerHTML = "";
+  items.forEach((it) => {
+    if (it === "-") { c.appendChild(document.createElement("hr")); return; }
+    const b = mk("button", it.danger ? "danger" : "", it.toggle ? "" : it.label);
+    b.type = "button";
+    if (it.toggle) {
+      b.className = "ctx-toggle";
+      const lbl = mk("span", "ctx-lbl", "");
+      lbl.appendChild(mk("span", "", it.label));
+      if (it.sub) lbl.appendChild(mk("span", "ctx-sub", it.sub));
+      b.appendChild(lbl);
+      const sw = mk("span", "sw" + (it.toggle() ? " on" : ""));
+      sw.setAttribute("aria-hidden", "true");
+      b.appendChild(sw);
+      b.setAttribute("role", "menuitemcheckbox");
+      b.setAttribute("aria-checked", it.toggle() ? "true" : "false");
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        it.run();
+        sw.classList.toggle("on", !!it.toggle());
+        b.setAttribute("aria-checked", it.toggle() ? "true" : "false");
+      });
+    } else {
+      b.addEventListener("click", () => { hideCtx(); it.run(); });
+    }
+    c.appendChild(b);
+  });
+  c.hidden = false;
+  ctxShownAt = Date.now();
+  c.style.left = "0px"; c.style.top = "0px";
+  const r = c.getBoundingClientRect();
+  c.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + "px";
+  c.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + "px";
+}
+
+window.addEventListener("click", hideCtx);
+window.addEventListener("resize", hideCtx);
+window.addEventListener("scroll", () => { if (Date.now() - ctxShownAt > 400) hideCtx(); }, true);
+
+function makeTile(link, idx) {
+  const a = document.createElement("a");
+  a.className = "tile";
+  a.href = link.src;
+  a.draggable = false;
+  a.dataset.idx = String(idx);
+
+  a.appendChild(makeIcon(link));
+
+  const txt = mk("span", "txt");
+  txt.appendChild(mk("span", "nm", link.name));
+  txt.appendChild(mk("span", "host", hostOf(link.src)));
+  a.appendChild(txt);
+
+  a.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || ev.isPrimary === false) return;
+    holdCancelled = false;
+    press = { kind: "tile", idx: idx, el: a, sx: ev.clientX, sy: ev.clientY, id: ev.pointerId, started: false };
+    try { a.setPointerCapture(ev.pointerId); } catch (e) {}
+    if (!editMode) {
+
+      press.holdShowTimer = setTimeout(() => {
+        if (!press || press.el !== a || press.started) return;
+        a.style.setProperty("--holddur", "700ms");
+        a.classList.add("holding");
+      }, 300);
+      press.holdTimer = setTimeout(() => {
+        if (!press || press.el !== a || press.started) return;
+        const held = press;
+        held.holdTimer = null;
+        if (held.holdShowTimer) { clearTimeout(held.holdShowTimer); held.holdShowTimer = null; }
+        startEdit();
+        const fresh = document.querySelector('#groups .tile[data-idx="' + held.idx + '"]');
+        if (!fresh) { press = null; return; }
+        press = held;
+        press.el = fresh;
+        try { fresh.setPointerCapture(held.id); } catch (e) {}
+        startPress({ clientX: held.sx, clientY: held.sy });
+      }, 1000);
+    }
+  });
+
+  a.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    const items = [
+      { label: "Open in Incognito", run: () => { openIncognito(link.src); } },
+      { label: "Edit\u2026", run: () => { openEditor(idx); } },
+      { label: "Duplicate", run: () => {
+          pushUndo();
+          const copy = JSON.parse(JSON.stringify(link));
+          const g0 = link.group || "Other";
+          const at = (typeof link.slot === "number" ? link.slot : 0) + 1;
+          shiftSlots(g0, at, 1);
+          copy.slot = at;
+          links.splice(idx + 1, 0, copy);
+          saveLinks(); render();
+      } },
+      "-",
+      { label: "Delete", danger: true, run: () => { removeShortcut(idx); } }
+    ];
+    showCtx(ev.clientX, ev.clientY, items);
+  });
+
+  return a;
+}
+
+function render() {
+  const root = byId("groups");
+  root.innerHTML = "";
+  ensureSlots();
+
+  const byGroup = {};
+  links.forEach((l, i) => {
+    const g = l.group || "Other";
+    (byGroup[g] = byGroup[g] || []).push([l, i]);
+  });
+
+  const order = groupOrder.slice();
+  Object.keys(byGroup).forEach((g) => { if (order.indexOf(g) === -1) order.push(g); });
+
+  order.forEach((g) => {
+    const list = byGroup[g] || [];
+    const sec = mk("section", "group");
+    sec.dataset.group = g;
+
+    const head = mk("div", "group-head");
+    const grip = mk("span", "grip");
+    grip.setAttribute("aria-hidden", "true");
+    grip.innerHTML = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.4"></circle><circle cx="9" cy="4" r="1.4"></circle><circle cx="3" cy="8" r="1.4"></circle><circle cx="9" cy="8" r="1.4"></circle><circle cx="3" cy="12" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle></svg>';
+    const h2 = mk("h2", "", g);
+    const rule = mk("span", "rule");
+    const gbtn = mk("button", "gbtn");
+    gbtn.type = "button";
+    gbtn.title = "Rename group";
+    gbtn.setAttribute("aria-label", "Rename group " + g);
+    gbtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+    gbtn.addEventListener("click", (ev) => { ev.stopPropagation(); openGroupDlg("rename", g); });
+
+    sec.draggable = false;
+    head.addEventListener("dblclick", (ev) => { ev.preventDefault(); openGroupDlg("rename", g); });
+    sec.addEventListener("pointerdown", (ev) => {
+      if (!editMode || ev.button !== 0) return;
+      if (ev.target.closest(".tile") || ev.target.closest(".slot") || ev.target.closest("button")) return;
+      holdCancelled = false;
+      press = { kind: "group", el: sec, sx: ev.clientX, sy: ev.clientY, id: ev.pointerId, started: false };
+      try { sec.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+
+    head.appendChild(grip);
+    head.appendChild(h2);
+    head.appendChild(rule);
+    head.appendChild(gbtn);
+
+    const grid = mk("div", "grid");
+    const bySlot = {};
+    let maxSlot = -1;
+    list.forEach((p) => {
+      const sl = (typeof p[0].slot === "number" && p[0].slot >= 0) ? p[0].slot : 0;
+      bySlot[sl] = p;
+      if (sl > maxSlot) maxSlot = sl;
+    });
+    let total = maxSlot + 1;
+    if (editMode) {
+      const cols = gridCols();
+      total = Math.max(cols, Math.ceil(Math.max(1, total) / cols) * cols);
+    }
+    for (let sl = 0; sl < total; sl++) {
+      const p = bySlot[sl];
+      if (p) grid.appendChild(makeTile(p[0], p[1]));
+      else grid.appendChild(mk("div", "slot"));
+    }
+
+    const add = mk("button", "addtile");
+    add.type = "button";
+    add.title = "Add shortcut to " + g;
+    add.setAttribute("aria-label", "Add shortcut to " + g);
+    add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>';
+    add.addEventListener("click", () => { openEditor(-1, g); });
+
+    sec.appendChild(head);
+    sec.appendChild(grid);
+    sec.appendChild(add);
+    root.appendChild(sec);
+  });
+
+}
+
+let dragIdx = -1;
+let srcEl = null;
+let groupDragEl = null;
+let press = null;
+let suppressClick = false;
+let holdCancelled = false;
+let lastPX = 0, lastPY = 0;
+
+let dragPreview = null;
+let dragPreviewOff = { x: 0, y: 0 };
+
+function startDragPreview(src, cx, cy) {
+  const r = src.getBoundingClientRect();
+  dragPreviewOff = { x: cx - r.left, y: cy - r.top };
+  const g = src.cloneNode(true);
+  g.classList.remove("dragging");
+  g.classList.add("drag-preview");
+  g.style.position = "fixed";
+  g.style.left = r.left + "px";
+  g.style.top = r.top + "px";
+  g.style.width = r.width + "px";
+  g.style.height = r.height + "px";
+  g.style.margin = "0";
+  g.style.zIndex = "10000";
+  g.style.pointerEvents = "none";
+  g.style.transition = "none";
+  document.body.appendChild(g);
+  dragPreview = g;
+  moveDragPreview(cx, cy);
+}
+
+function moveDragPreview(x, y) {
+  if (!dragPreview) return;
+  dragPreview.style.left = (x - dragPreviewOff.x) + "px";
+  dragPreview.style.top = (y - dragPreviewOff.y) + "px";
+}
+
+function stopDragPreview() {
+  if (dragPreview) { dragPreview.remove(); dragPreview = null; }
+}
+
+function flip(selector, mutate) {
+  const els = Array.from(document.querySelectorAll(selector));
+  if (!els.length) return;
+  const first = els.map((el) => { return el.getBoundingClientRect(); });
+  mutate();
+
+  for (let i = 0; i < els.length; i++) { els[i].style.transition = "none"; els[i].style.transform = "none"; }
+  const after = els.map((el) => { return el.getBoundingClientRect(); });
+  const jobs = [];
+  let moved = false;
+  for (let i = 0; i < els.length; i++) {
+    const el = els[i];
+    if (!el.isConnected) continue;
+    const id = (el.__flipId = (el.__flipId || 0) + 1);
+    const a = first[i], b = after[i];
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) { el.style.transform = ""; el.style.transition = ""; continue; }
+    el.style.transform = "translate(" + dx + "px," + dy + "px)";
+    jobs.push([el, id]);
+    moved = true;
+  }
+  if (!moved) return;
+  void els[0].offsetWidth;
+  requestAnimationFrame(() => {
+    for (let i = 0; i < jobs.length; i++) {
+      const el = jobs[i][0], id = jobs[i][1];
+      if (el.__flipId !== id) continue;
+      el.style.transition = "transform .18s cubic-bezier(.2,.7,.2,1)";
+      el.style.transform = "";
+    }
+    setTimeout(() => {
+      for (let i = 0; i < jobs.length; i++) {
+        const el = jobs[i][0], id = jobs[i][1];
+        if (el.__flipId !== id) continue;
+        el.style.transition = ""; el.style.transform = "";
+      }
+    }, 240);
+  });
+}
+
+function placeTile(targetTile, before) {
+  if (!srcEl || targetTile === srcEl) return;
+  const grid = targetTile.parentNode;
+  if (grid === srcEl.parentNode) {
+    if (before && srcEl.nextElementSibling === targetTile) return;
+    if (!before && srcEl.previousElementSibling === targetTile) return;
+  }
+  flip("#groups .tile, #groups .slot", () => {
+    grid.insertBefore(srcEl, before ? targetTile : targetTile.nextElementSibling);
+    balanceSlots();
+  });
+}
+
+function balanceSlots() {
+  const cols = gridCols();
+  document.querySelectorAll("#groups .grid").forEach((grid) => {
+    const kids = Array.from(grid.children);
+    let maxTile = -1;
+    for (let i = 0; i < kids.length; i++) if (kids[i].classList.contains("tile")) maxTile = i;
+    const want = Math.max(cols, Math.ceil((maxTile + 1) / cols) * cols);
+    let n = kids.length;
+    while (n > want && kids[n - 1] && kids[n - 1].classList.contains("slot")) { grid.removeChild(kids[n - 1]); n--; }
+    while (n < want) { grid.appendChild(mk("div", "slot")); n++; }
+  });
+}
+
+function placeInSlot(slotEl) {
+  if (!srcEl || !slotEl || slotEl === srcEl) return;
+  const grid = slotEl.parentNode;
+  if (!grid) return;
+  const at = Array.prototype.indexOf.call(grid.children, slotEl);
+  if (at < 0) return;
+  flip("#groups .tile, #groups .slot", () => {
+    grid.removeChild(slotEl);
+    if (srcEl.parentNode === grid) grid.removeChild(srcEl);
+    while (grid.children.length < at) grid.appendChild(mk("div", "slot"));
+    const rest = grid.children;
+    if (at >= rest.length) grid.appendChild(srcEl);
+    else grid.insertBefore(srcEl, rest[at]);
+    balanceSlots();
+  });
+}
+
+function placeTileAtEnd(sec) {
+  const grid = sec && sec.querySelector(".grid");
+  if (!srcEl || !grid) return;
+
+  let last = null;
+  const kids = grid.children;
+  for (let i = 0; i < kids.length; i++) if (kids[i].classList.contains("tile")) last = kids[i];
+  if (last === srcEl) return;
+  flip("#groups .tile, #groups .slot", () => {
+    if (last) grid.insertBefore(srcEl, last.nextElementSibling);
+    else grid.insertBefore(srcEl, grid.firstChild);
+    balanceSlots();
+  });
+}
+
+function layoutRect(el) {
+  let x = 0, y = 0, n = el;
+  while (n && n !== document.body && n !== document.documentElement) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
+    n = n.offsetParent;
+  }
+  return { left: x - window.scrollX, top: y - window.scrollY, width: el.offsetWidth, height: el.offsetHeight };
+}
+
+(() => {
+  const root = byId("groups");
+
+  function commitGroupDrop() {
+    stopDragPreview();
+    const before = stateSnapshot();
+    groupOrder = Array.from(document.querySelectorAll("#groups .group")).map((s) => { return s.dataset.group; });
+    if (stateSnapshot() !== before) pushUndo(before);
+    groupDragEl.classList.remove("group-dragging");
+    groupDragEl = null;
+    saveGroups();
+    render();
+
+  }
+
+  function commitTileDrop() {
+
+    stopDragPreview();
+    const before = stateSnapshot();
+    const arr = [];
+    document.querySelectorAll("#groups .group").forEach((sec) => {
+      const g = sec.dataset.group;
+      let pos = 0;
+      const kids = sec.querySelectorAll(".grid > *");
+      for (let i = 0; i < kids.length; i++) {
+        const k = kids[i];
+        if (k.classList.contains("tile")) {
+          const l = links[Number(k.dataset.idx)];
+          if (l) { l.group = g; l.slot = pos; arr.push(l); }
+        }
+        pos++;
+      }
+    });
+    if (arr.length === links.length) links = arr;
+    if (stateSnapshot() !== before) pushUndo(before);
+    dragIdx = -1;
+    srcEl = null;
+    saveLinks();
+    render();
+
+  }
+
+  function moveGroupDrag(y) {
+
+    const frac = y < lastPY ? 0.75 : 0.25;
+    lastPY = y;
+    const groups = Array.from(root.querySelectorAll(".group"));
+    const rootTop = root.getBoundingClientRect().top;
+    let sec = null;
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i];
+      if (g === groupDragEl) continue;
+      const gTop = rootTop + (g.offsetTop - root.offsetTop);
+      if (y < gTop + g.offsetHeight * frac) { sec = g; break; }
+    }
+    if (!sec) {
+      const last = groups[groups.length - 1];
+      if (groupDragEl === last) return;
+      flip("#groups .group", () => { root.appendChild(groupDragEl); });
+      return;
+    }
+    if (groupDragEl.nextElementSibling === sec) return;
+    flip("#groups .group", () => { root.insertBefore(groupDragEl, sec); });
+  }
+
+  function moveTileDrag(x, y) {
+    moveDragPreview(x, y);
+
+    const dx = x - lastPX, dy = y - lastPY;
+    lastPX = x; lastPY = y;
+    const horiz = Math.abs(dx) > Math.abs(dy);
+    const frac = horiz ? (dx < 0 ? 0.75 : 0.25) : (dy < 0 ? 0.75 : 0.25);
+
+    const tiles = Array.from(root.querySelectorAll(".tile"));
+    for (let i = 0; i < tiles.length; i++) {
+      const r = layoutRect(tiles[i]);
+      if (x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height) {
+        if (tiles[i] === srcEl) return;
+        placeTile(tiles[i], horiz ? x < r.left + r.width * frac : y < r.top + r.height * frac);
+        return;
+      }
+    }
+
+    const slots = Array.from(root.querySelectorAll(".slot"));
+    for (let i = 0; i < slots.length; i++) {
+      const r = layoutRect(slots[i]);
+      if (x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height) {
+        placeInSlot(slots[i]);
+        return;
+      }
+    }
+    const groups = Array.from(root.querySelectorAll(".group"));
+    for (let i = 0; i < groups.length; i++) {
+      const r = layoutRect(groups[i]);
+      if (y < r.top || y >= r.top + r.height) continue;
+
+      const gTiles = Array.from(groups[i].querySelectorAll(".tile"));
+      let best = null, bestR = null, bestD = Infinity;
+      for (let j = 0; j < gTiles.length; j++) {
+        const tr = layoutRect(gTiles[j]);
+        const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2;
+        const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+        if (d < bestD) { bestD = d; best = gTiles[j]; bestR = tr; }
+      }
+      if (best) {
+        if (best === srcEl) return;
+        const cx = bestR.left + bestR.width / 2, cy = bestR.top + bestR.height / 2;
+        const before = Math.abs(x - cx) >= Math.abs(y - cy) ? x < cx : y < cy;
+        placeTile(best, before);
+        return;
+      }
+      placeTileAtEnd(groups[i]);
+      return;
+    }
+
+    if (groups.length) {
+      const lr = layoutRect(groups[groups.length - 1]);
+      if (y >= lr.top + lr.height) placeTileAtEnd(groups[groups.length - 1]);
+    }
+  }
+
+  document.addEventListener("pointermove", (ev) => {
+    if (!press) return;
+    if (press.holdTimer) {
+
+      const b = press.el.getBoundingClientRect();
+      const inside = ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom;
+      if (inside) return;
+
+      clearTimeout(press.holdTimer);
+      clearTimeout(press.holdShowTimer);
+      press.el.classList.remove("holding");
+      holdCancelled = true;
+      press = null;
+      return;
+    }
+    if (!press.started) {
+      if (Math.abs(ev.clientX - press.sx) + Math.abs(ev.clientY - press.sy) < 5) return;
+      startPress(ev);
+    }
+    if (!press.started) return;
+    if (press.kind === "tile") moveTileDrag(ev.clientX, ev.clientY);
+    else if (groupDragEl) moveGroupDrag(ev.clientY);
+  });
+
+  function endPress(apply) {
+    if (!press) return;
+    const p = press;
+    if (p.holdTimer) { clearTimeout(p.holdTimer); p.holdTimer = null; }
+    if (p.holdShowTimer) { clearTimeout(p.holdShowTimer); p.holdShowTimer = null; }
+    if (p.el && p.el.classList) p.el.classList.remove("holding");
+    press = null;
+    document.body.classList.remove("drag-active");
+    if (!p.started) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    if (p.kind === "tile") {
+      if (apply) commitTileDrop();
+      else { dragIdx = -1; srcEl = null; stopDragPreview(); render();  }
+    } else {
+      if (apply) commitGroupDrop();
+      else { groupDragEl = null; render();  }
+    }
+  }
+
+  document.addEventListener("pointerup", (ev) => {
+    if (press && ev.pointerId === press.id) endPress(true);
+    else if (holdCancelled) {
+      holdCancelled = false;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 0);
+    }
+  });
+  document.addEventListener("pointercancel", (ev) => {
+    holdCancelled = false;
+    if (press && ev.pointerId === press.id) endPress(false);
+  });
+
+  document.addEventListener("click", (ev) => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
+})();
+
+function startPress(ev) {
+  if (!press || press.started) return;
+  press.started = true;
+  lastPX = ev.clientX; lastPY = ev.clientY;
+  document.body.classList.add("drag-active");
+  if (press.kind === "tile") {
+    dragIdx = press.idx;
+    srcEl = press.el;
+    startDragPreview(press.el, ev.clientX, ev.clientY);
+    press.el.classList.add("dragging");
+  } else {
+    groupDragEl = press.el;
+    press.el.classList.add("group-dragging");
+  }
+}
+
+const dlg = byId("editor");
+const fName = byId("f-name");
+const fSrc = byId("f-src");
+const fKeys = byId("f-keys");
+const fGroupNew = byId("f-group-new");
+const fGroupNewField = byId("f-newgroup-field");
+const groupBtn = byId("f-group-btn");
+const groupVal = byId("f-group-val");
+const groupList = byId("f-group-list");
+let groupSelValue = "Other";
+const fIcon = byId("f-icon");
+const fErr = byId("f-err");
+const bDel = byId("b-del");
+let editIndex = -1;
+
+function dialogErr(el, msg) {
+  const d = el.closest("dialog");
+  const e = d && d.querySelector(".err");
+  if (e) e.textContent = msg || "";
+}
+
+function insertAtCaret(el, text) {
+  const s = el.selectionStart == null ? el.value.length : el.selectionStart;
+  const e = el.selectionEnd == null ? s : el.selectionEnd;
+  el.setRangeText(text, s, e, "end");
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+let lastDialogField = null;
+document.addEventListener("focusin", (ev) => {
+  const t = ev.target;
+  if (t && t.closest && t.closest("dialog") && t.tagName === "INPUT") lastDialogField = t;
+});
+
+const DIALOG_FIELDS = ["f-name", "f-src", "f-keys", "f-group-new", "f-icon", "g-name"];
+DIALOG_FIELDS.forEach((id) => {
+  const el = byId(id);
+  if (!el) return;
+  el.addEventListener("paste", (ev) => {
+    const cd = ev.clipboardData || window.clipboardData;
+    if (!cd) return;
+    const txt = cd.getData("text/plain") || cd.getData("text") || "";
+    if (!txt) return;
+    ev.preventDefault();
+    dialogErr(el, "");
+    insertAtCaret(el, txt);
+  });
+  el.addEventListener("dragover", (ev) => { ev.preventDefault(); });
+  el.addEventListener("drop", (ev) => {
+    const dt = ev.dataTransfer;
+    if (!dt) return;
+    const raw = dt.getData("text/plain") || dt.getData("text/uri-list") || "";
+    const line = raw.split(/\r?\n/).filter((x) => { return x && x[0] !== "#"; })[0] || "";
+    if (!line) return;
+    ev.preventDefault();
+    dialogErr(el, "");
+    insertAtCaret(el, line.trim());
+  });
+});
+
+function openDialogField(dlg) {
+  const f = lastDialogField && dlg.contains(lastDialogField) ? lastDialogField : dlg.querySelector("input");
+  if (f) { f.focus(); }
+  return f;
+}
+
+document.addEventListener("focusin", (ev) => {
+  const dlg = document.querySelector("dialog[open]");
+  if (!dlg) return;
+  if (dialogTextSelect) return;
+  const t = ev.target;
+  if (t && t.closest && t.closest("dialog") === dlg) return;
+  openDialogField(dlg);
+});
+
+let dialogTextSelect = false;
+document.addEventListener("mousedown", (ev) => {
+  const dlg = document.querySelector("dialog[open]");
+  if (!dlg || !dlg.contains(ev.target)) return;
+  if (ev.target.closest("input, select, button, label, .sellist")) return;
+  if (ev.target.closest(".err, .hint, h2, p")) { dialogTextSelect = true; return; }
+  ev.preventDefault();
+}, true);
+document.addEventListener("mouseup", () => { dialogTextSelect = false; }, true);
+
+document.addEventListener("keydown", (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== "v") return;
+  const dlg = document.querySelector("dialog[open]");
+  if (!dlg) return;
+  const a = document.activeElement;
+  if (!(a && a.tagName === "INPUT" && dlg.contains(a))) openDialogField(dlg);
+}, true);
+
+document.addEventListener("paste", (ev) => {
+  const dlg = document.querySelector("dialog[open]");
+  if (!dlg) return;
+  const t = ev.target;
+  if (t && t.closest && t.closest("dialog") && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+  const cd = ev.clipboardData || window.clipboardData;
+  if (!cd) return;
+  const txt = cd.getData("text/plain") || cd.getData("text") || "";
+  if (!txt) return;
+  const el = lastDialogField && dlg.contains(lastDialogField) ? lastDialogField : null;
+  if (!el) return;
+  ev.preventDefault();
+  dialogErr(el, "");
+  insertAtCaret(el, txt);
+});
+
+let openSel = null;
+
+function closeSel() {
+  if (!openSel) return;
+  openSel.list.hidden = true;
+  openSel.btn.setAttribute("aria-expanded", "false");
+  openSel = null;
+}
+function setGroupValue(g) {
+  groupSelValue = g || "Other";
+  groupVal.textContent = groupSelValue === "__new__" ? "＋ New group\u2026" : groupSelValue;
+}
+function syncNewGroupField() {
+  const isNew = groupSelValue === "__new__";
+  fGroupNewField.hidden = !isNew;
+  if (isNew) { fGroupNew.focus(); }
+}
+function fillGroups(selected) {
+  closeSel();
+  setGroupValue(selected || "Other");
+  fGroupNew.value = "";
+  syncNewGroupField();
+}
+function groupOptions() {
+  const out = spotGroupNames().map((g) => { return { value: g, label: g }; });
+  if (groupSelValue && !out.some((o) => { return o.value === groupSelValue; })) out.push({ value: groupSelValue, label: groupSelValue });
+  out.push({ value: "__new__", label: "＋ New group\u2026" });
+  return out;
+}
+function openSelList(btn, list, opts, cur, onPick) {
+  closeSel();
+  list.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "selopt" + (o.value === cur ? " sel" : "");
+    b.setAttribute("role", "option");
+    b.textContent = o.label;
+    b.addEventListener("click", (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      closeSel(); onPick(o.value);
+    });
+    list.appendChild(b);
+  });
+  list.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+  openSel = { list: list, btn: btn };
+  const curEl = list.querySelector(".selopt.sel") || list.firstChild;
+  if (curEl && curEl.scrollIntoView) curEl.scrollIntoView({ block: "nearest" });
+}
+function openGroupList() {
+  openSelList(groupBtn, groupList, groupOptions(), groupSelValue, (v) => {
+    setGroupValue(v);
+    syncNewGroupField();
+    if (v !== "__new__") { groupBtn.focus(); }
+  });
+}
+groupBtn.addEventListener("click", () => { if (openSel && openSel.btn === groupBtn) { closeSel(); return; } openGroupList(); });
+[groupBtn].forEach((btn) => {
+  btn.addEventListener("keydown", (ev) => {
+    if (!(ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Enter" || ev.key === " ")) return;
+    ev.preventDefault();
+    if (openSel && openSel.btn === btn) {
+      if (ev.key === "Enter" || ev.key === " ") { closeSel(); return; }
+      const it = openSel.list.querySelector(".selopt.sel, .selopt");
+      if (it) it.focus();
+      return;
+    }
+    openGroupList();
+    const it = openSel && openSel.list.querySelector(".selopt.sel, .selopt");
+    if (it) it.focus();
+  });
+});
+[groupList].forEach((list) => {
+  list.addEventListener("keydown", (ev) => {
+    const items = Array.from(list.querySelectorAll(".selopt"));
+    const i = items.indexOf(document.activeElement);
+    if (ev.key === "ArrowDown") { ev.preventDefault(); (items[Math.min(items.length - 1, i + 1)] || items[0]).focus(); }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); (items[Math.max(0, i - 1)] || items[items.length - 1]).focus(); }
+    else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); const b = openSel && openSel.btn; closeSel(); if (b) b.focus(); }
+    else if (ev.key === "Tab") { closeSel(); }
+  });
+});
+document.addEventListener("mousedown", (ev) => {
+  if (!openSel) return;
+  if (ev.target === openSel.btn || openSel.btn.contains(ev.target) || openSel.list.contains(ev.target)) return;
+  closeSel();
+}, true);
+
+document.addEventListener("keydown", (ev) => {
+  if (!openSel || ev.key !== "Escape") return;
+  ev.preventDefault(); ev.stopPropagation();
+  const b = openSel.btn; closeSel();
+  b.focus();
+}, true);
+
+function openEditor(idx, presetGroup) {
+  closeSel();
+  editIndex = idx;
+  const l = idx >= 0 ? links[idx] : { name: "", src: "", group: presetGroup || "Other", favicon: "" };
+  byId("editTitle").textContent = idx >= 0 ? "Edit shortcut" : "Add shortcut";
+  fName.value = l.name || "";
+  fSrc.value = l.src || "";
+  fKeys.value = l.keywords || "";
+  fIcon.value = l.favicon || "";
+  fErr.textContent = "";
+  bDel.style.display = (idx >= 0) ? "" : "none";
+  fillGroups(l.group || "Other");
+  fName.placeholder = idx < 0 ? "leave empty to use the site name" : "";
+  dlg.showModal();
+  if (idx >= 0) { fName.focus(); fName.select(); }
+  else { fSrc.focus(); fSrc.select(); }
+}
+
+byId("editForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  let name = fName.value.trim();
+  const src = fSrc.value.trim();
+  let group = groupSelValue;
+  if (group === "__new__") group = fGroupNew.value.trim();
+  group = group || "Other";
+
+  if (!src) { fErr.textContent = "URL is required."; fSrc.focus(); return; }
+  let u;
+  try { u = new URL(src); } catch (e) { fErr.textContent = "That is not a valid URL."; fSrc.focus(); return; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") { fErr.textContent = "Only http:// and https:// URLs."; fSrc.focus(); return; }
+  if (!name && editIndex < 0) name = nameFromUrl(src);
+  if (!name) { fErr.textContent = "Name is required."; fName.focus(); return; }
+  if (groupSelValue === "__new__" && !fGroupNew.value.trim()) { fErr.textContent = "New group name is required."; fGroupNew.focus(); return; }
+
+  const obj = { name: name, src: src, group: group };
+  const kws = fKeys.value.trim();
+  if (kws) obj.keywords = kws;
+  if (fIcon.value.trim()) obj.favicon = fIcon.value.trim();
+
+  pushUndo();
+  if (editIndex >= 0) {
+    const prev = links[editIndex];
+    const prevG = prev.group || "Other";
+    if (prevG === group && typeof prev.slot === "number") obj.slot = prev.slot;
+    else {
+      if (prevG !== group && typeof prev.slot === "number") closeSlot(prevG, prev.slot);
+      obj.slot = endSlot(group);
+    }
+    links[editIndex] = obj;
+  } else {
+    obj.slot = endSlot(group);
+    links.push(obj);
+  }
+  if (groupOrder.indexOf(group) === -1) { groupOrder.push(group); saveGroups(); }
+  if (!saveLinks()) { fErr.textContent = "Could not save to localStorage (browser storage blocked?)."; return; }
+
+  dlg.close();
+  render();
+
+});
+
+byId("b-cancel").addEventListener("click", () => { dlg.close(); });
+
+bDel.addEventListener("click", () => {
+  if (editIndex < 0) return;
+  dlg.close();
+  removeShortcut(editIndex);
+});
+
+dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+dlg.addEventListener("close", () => {
+  clearDropHover(); closeSel();
+});
+
+const groupDlg = byId("groupDlg");
+const gName = byId("g-name");
+const gErr = byId("g-err");
+let groupMode = "new";
+let groupOld = "";
+
+function openGroupDlg(mode, oldName) {
+  groupMode = mode;
+  groupOld = oldName || "";
+  byId("groupTitle").textContent = mode === "rename" ? "Rename group" : "New group";
+  byId("g-del").style.display = (mode === "rename") ? "" : "none";
+  gName.value = mode === "rename" ? oldName : "";
+  gErr.textContent = "";
+  groupDlg.showModal();
+  gName.focus();
+  gName.select();
+}
+
+byId("groupForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const name = gName.value.trim();
+  if (!name) { gErr.textContent = "Name is required."; gName.focus(); return; }
+
+  if (groupMode === "rename") {
+    if (name === groupOld) { groupDlg.close(); return; }
+    if (groupOrder.indexOf(name) !== -1) { gErr.textContent = "That group already exists."; return; }
+    pushUndo();
+    groupOrder = groupOrder.map((g) => { return g === groupOld ? name : g; });
+    links.forEach((l) => { if ((l.group || "Other") === groupOld) l.group = name; });
+    saveLinks();
+    saveGroups();
+    groupDlg.close();
+    render();
+
+  } else {
+    if (groupOrder.indexOf(name) !== -1) { gErr.textContent = "That group already exists."; return; }
+    pushUndo();
+    groupOrder.push(name);
+    saveGroups();
+    groupDlg.close();
+    render();
+
+  }
+});
+
+byId("g-cancel").addEventListener("click", () => { groupDlg.close(); });
+groupDlg.addEventListener("click", (ev) => { if (ev.target === groupDlg) groupDlg.close(); });
+
+function removeShortcut(idx) {
+  if (idx < 0 || idx >= links.length) return;
+  if (editMode) pushUndo();
+  const gone = links[idx];
+  links.splice(idx, 1);
+  if (gone && typeof gone.slot === "number") closeSlot(gone.group || "Other", gone.slot);
+  saveLinks();
+  render();
+}
+
+function deleteGroup(g) {
+  const n = links.filter((l) => { return (l.group || "Other") === g; }).length;
+  if (!window.confirm("Delete the group \u201C" + g + "\u201D" + (n ? " and its " + n + " shortcut" + (n === 1 ? "" : "s") : "") + "?")) return;
+  if (editMode) pushUndo();
+  links = links.filter((l) => { return (l.group || "Other") !== g; });
+  groupOrder = groupOrder.filter((x) => { return x !== g; });
+  saveLinks();
+  saveGroups();
+  if (groupDlg.open) groupDlg.close();
+  render();
+}
+byId("g-del").addEventListener("click", () => {
+  if (groupMode === "rename" && groupOld) deleteGroup(groupOld);
+});
+
+byId("addBtn").addEventListener("click", () => { openEditor(-1); });
+
+function downloadBlob(name, text, mime) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { URL.revokeObjectURL(a.href); }, 2000);
+}
+
+function exportLinks() {
+  downloadBlob("speedDial-links.json", JSON.stringify(links, null, 2), "application/json");
+}
+
+function buildBakedHtml() {
+  const tag = '<script type="application/json" id="sd-defaults">';
+  const start = ORIGINAL_DOC.indexOf(tag);
+  const from = start < 0 ? -1 : start + tag.length;
+  const end = from < 0 ? -1 : ORIGINAL_DOC.indexOf("<\/script>", from);
+  if (end < 0) return null;
+  return ORIGINAL_DOC.slice(0, from) + JSON.stringify(links).replace(/</g, "\\u003c") + ORIGINAL_DOC.slice(end);
+}
+
+async function saveHtmlCopy() {
+  const html = buildBakedHtml();
+  if (!html) { alert("Could not build the HTML copy."); return; }
+  try {
+    if (typeof window.showSaveFilePicker === "function") {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: "speedDial.html",
+        types: [{ description: "HTML file", accept: { "text/html": [".html"] } }]
+      });
+      const w = await handle.createWritable();
+      await w.write(html);
+      await w.close();
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+    console.warn("File picker failed, falling back to download:", e);
+  }
+  downloadBlob("speedDial.html", html, "text/html");
+}
+
+byId("moreBtn").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  const c = byId("ctx");
+  if (!c.hidden && c.dataset.src === "more") { hideCtx(); return; }
+  const r = ev.currentTarget.getBoundingClientRect();
+  showCtx(r.left, r.bottom + 6, [
+    { label: "Save HTML with current links\u2026", run: saveHtmlCopy },
+    { label: "Export links (JSON)", run: exportLinks },
+    { label: "Import links (JSON)", run: () => { byId("importFile").click(); } },
+    "-",
+    { label: "New group\u2026", run: () => { openGroupDlg("new"); } },
+    "-",
+    { label: "Google favicons", sub: "off: site's own icon or letter", toggle: () => googleFavicons, run: toggleGoogleFavicons },
+    "-",
+    { label: "Reset to built-in list", danger: true, run: () => {
+        if (window.confirm("Reset all shortcuts to the built-in list? Edits saved in this browser will be lost.")) {
+          pushUndo();
+          links = cloneDefaults(); groupOrder = deriveGroups(); saveGroups(); saveLinks(); render();
+        }
+    } }
+  ], "more");
+});
+
+byId("importFile").addEventListener("change", (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const a = JSON.parse(r.result);
+      if (!Array.isArray(a) || !a.every((x) => { return x && typeof x.name === "string" && typeof x.src === "string"; })) throw new Error("not a speedDial links array");
+      pushUndo();
+      links = a; groupOrder = deriveGroups(); saveGroups(); saveLinks(); render();
+    } catch (e) { alert("Import failed: " + e.message); }
+    byId("importFile").value = "";
+  };
+  r.readAsText(f);
+});
+
+byId("groups").addEventListener("contextmenu", (ev) => {
+  if (ev.target.closest(".tile")) return;
+  ev.preventDefault();
+  const sec = ev.target.closest(".group");
+  if (sec) {
+    const g = sec.dataset.group;
+    const items = [
+      { label: "Add shortcut\u2026", run: () => { openEditor(-1, g); } },
+      { label: "Rename group\u2026", run: () => { openGroupDlg("rename", g); } },
+      "-",
+      { label: "Delete group\u2026", danger: true, run: () => { deleteGroup(g); } }
+    ];
+    showCtx(ev.clientX, ev.clientY, items);
+  } else {
+    showCtx(ev.clientX, ev.clientY, [
+      { label: "Add shortcut\u2026", run: () => { openEditor(-1); } },
+      { label: "New group\u2026", run: () => { openGroupDlg("new"); } }
+    ]);
+  }
+});
+
+let spotOpen = false;
+let spotSel = 0;
+let spotResults = [];
+
+const spotEl = byId("spot");
+const spotQ = byId("spotQ");
+const spotList = byId("spotList");
+
+function openIncognito(url) {
+  try { window.location.href = "speeddial-incognito:" + url; } catch (e) {}
+}
+
+function directUrl(q) {
+  const t = String(q || "").trim();
+  if (!t || /\s/.test(t)) return null;
+  if (/^https?:\/\//i.test(t)) {
+    try { return new URL(t).href; } catch (e) { return null; }
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t)) {
+
+    if (!/^(localhost|\d{1,3}(\.\d{1,3}){3}):\d+(\/.*)?$/i.test(t)) return null;
+  }
+  const host = t.split(/[\/?#]/)[0];
+  const okHost = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\.?(:[0-9]+)?$/i.test(host)
+              || /^(localhost|\d{1,3}(\.\d{1,3}){3})(:[0-9]+)?$/i.test(host);
+  if (!okHost) return null;
+  try { return new URL("https://" + t).href; } catch (e) { return null; }
+}
+
+function spotMatch(q) {
+  const ql = q.toLowerCase();
+  const terms = ql.split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const out = [];
+  links.forEach((l, i) => {
+    const name = String(l.name || "").toLowerCase();
+    const host = hostOf(l.src).toLowerCase();
+    const grp = String(l.group || "").toLowerCase();
+    const kw = String(l.keywords || "").toLowerCase();
+    const hay = name + " " + grp + " " + host + " " + kw;
+    for (let w = 0; w < terms.length; w++) if (hay.indexOf(terms[w]) === -1) return;
+    let score = 9;
+    if (name === ql) score = 0;
+    else if (name.indexOf(ql) === 0) score = 1;
+    else if (name.indexOf(ql) !== -1) score = 2;
+    else if (host.indexOf(ql) !== -1) score = 4;
+    else if (grp.indexOf(ql) !== -1) score = 5;
+    else if (kw.indexOf(ql) !== -1) score = 6;
+    out.push({ l: l, score: score, i: i });
+  });
+  out.sort((a, b) => { return a.score - b.score || a.i - b.i; });
+  return out.map((o) => { return o.l; });
+}
+
+function spotKwHits(link, terms) {
+  const raw = String(link.keywords || "");
+  if (!raw) return [];
+  const out = [];
+  raw.split(/[,;\n]+/).forEach((tk) => {
+    const t = tk.trim();
+    if (!t) return;
+    const low = t.toLowerCase();
+    for (let w = 0; w < terms.length; w++) if (low.indexOf(terms[w]) !== -1) { out.push(t); return; }
+  });
+  return out;
+}
+
+const SPOT_COMMANDS = [
+  { cmd: "add", label: "Add shortcut\u2026", sub: "type /add then Enter \u2014 opens the new-shortcut dialog" },
+  { cmd: "help", label: "Slash commands", sub: "type /help then Enter \u2014 shows every slash command" }
+];
+const SPOT_SEARCH = [
+  { cmd: "yt", name: "YouTube", home: "https://www.youtube.com/", url: "https://www.youtube.com/results?search_query=", eg: "lofi beats" },
+  { cmd: "r", name: "Reddit", home: "https://www.reddit.com/", url: "https://www.reddit.com/search/?q=", eg: "lofi" },
+  { cmd: "maps", name: "Google Maps", home: "https://www.google.com/maps", url: "https://www.google.com/maps/search/?api=1&query=", eg: "vienna" },
+  { cmd: "gh", name: "GitHub", home: "https://github.com/", url: "https://github.com/search?q=", eg: "react hooks" },
+  { cmd: "wiki", name: "Wikipedia", home: "https://en.wikipedia.org/", url: "https://en.wikipedia.org/w/index.php?search=", eg: "alan turing" },
+  { cmd: "amz", name: "Amazon", home: "https://www.amazon.de/", url: "https://www.amazon.de/s?k=", eg: "usb cable" },
+  { cmd: "img", name: "Google Images", home: "https://images.google.com/", url: "https://www.google.com/search?tbm=isch&q=", eg: "red panda" }
+];
+
+function spotGroupNames() {
+  const out = [];
+  const add = (g) => { if (g && out.indexOf(g) === -1) out.push(g); };
+  groupOrder.forEach(add);
+  deriveGroups().forEach(add);
+  return out;
+}
+function spotGroupLinks(g) {
+  return links.filter((l) => { return (l.group || "Other") === g; })
+    .sort((a, b) => { return (a.slot || 0) - (b.slot || 0); });
+}
+function spotGroupRows(body) {
+  let gq = body, num = null;
+  const m = body.match(/^(.*\S)\s+(\d+)$/);
+  if (m) { gq = m[1].trim(); num = parseInt(m[2], 10); }
+  const low = gq.toLowerCase().replace(/\s+/g, "");
+  const rows = [];
+  spotGroupNames().forEach((g) => {
+    const gl = g.toLowerCase().replace(/\s+/g, "");
+    if (low && gl.indexOf(low) !== 0) return;
+    const all = spotGroupLinks(g);
+    if (!all.length) return;
+    const take = num === null ? all.length : Math.max(1, Math.min(num, all.length));
+    rows.push({ kind: "grp", group: g, all: all.length, take: take, links: all.slice(0, take), numbered: num !== null });
+  });
+  return rows;
+}
+
+function spotInfo(nm, sub) {
+  const it = mk("div", "spot-info");
+  it.appendChild(mk("div", "spot-nm", nm));
+  it.appendChild(mk("div", "spot-sub", sub));
+  return it;
+}
+
+function spotItem(r, idx) {
+  const item = mk("div", "spot-item");
+  item.setAttribute("role", "option");
+  item.dataset.i = String(idx);
+  let icon = null, iconTxt = "", iconCls = "spot-gicon", nm, sub, right = null, chips = null;
+  if (r.kind === "link") {
+    icon = makeIcon(r.link);
+    nm = r.link.name || r.link.src;
+    sub = hostOf(r.link.src);
+    right = r.link.group || "";
+    if (r.kwHits && r.kwHits.length) chips = r.kwHits;
+  } else if (r.kind === "google") {
+    iconTxt = "G";
+    nm = "Search Google for \u201C" + r.q + "\u201D";
+    sub = "Google Search";
+  } else if (r.kind === "url") {
+    iconTxt = "\u2197"; iconCls += " spot-url";
+    nm = "Open " + r.url;
+    sub = "Go to this address directly \u2014 Ctrl+Enter opens it in InPrivate";
+  } else if (r.kind === "search") {
+    icon = makeIcon({ src: r.s.home, name: r.s.name });
+    nm = r.q ? "Search " + r.s.name + " for \u201C" + r.q + "\u201D" : "Open " + r.s.name;
+    sub = r.q ? r.s.name + " search" : "Enter opens " + hostOf(r.s.home) + " \u2014 e.g. /" + r.s.cmd + " " + r.s.eg;
+    right = hostOf(r.s.home);
+  } else if (r.kind === "cmd") {
+    iconTxt = "+"; iconCls += " spot-cmd";
+    nm = r.cmd.label; sub = r.cmd.sub;
+  } else if (r.kind === "grp") {
+    iconTxt = (r.group.charAt(0) || "?").toUpperCase(); iconCls += " spot-grpicon";
+    nm = (r.take === r.all ? "Open all " + r.all : "Open first " + r.take + " of " + r.all) + " links in " + r.group;
+    if (r.numbered) sub = r.links.map((l) => { return l.name; }).join(" \u00b7 ") + " \u2014 opens in new tabs";
+    else { const c = "/" + r.group.toLowerCase(); sub = "type " + c + " \u00b7 add a number to limit \u2014 e.g. " + c + " 2"; }
+    right = r.take + (r.take === 1 ? " tab" : " tabs");
+  }
+  if (icon) item.appendChild(icon);
+  else if (r.kind === "cmd") {
+    const gi = mk("span", iconCls, "");
+    gi.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.1v9.8M3.1 8h9.8"></path></svg>';
+    item.appendChild(gi);
+  } else item.appendChild(mk("span", iconCls, iconTxt));
+  const txt = mk("span", "spot-txt");
+  txt.appendChild(mk("span", "spot-nm", nm));
+  txt.appendChild(mk("span", "spot-sub", sub));
+  if (chips) {
+    const kws = mk("span", "spot-kws");
+    chips.forEach((k) => {
+      const chip = mk("span", "spot-kw", k);
+      chip.title = "matched keyword";
+      kws.appendChild(chip);
+    });
+    txt.appendChild(kws);
+  }
+  item.appendChild(txt);
+  if (right !== null) item.appendChild(mk("span", "spot-grp", right));
+  item.addEventListener("mousemove", () => { if (spotSel !== idx) { spotSel = idx; spotHighlight(); } });
+  item.addEventListener("click", () => { spotSel = idx; spotRun(); });
+  return item;
+}
+
+function spotHighlight() {
+  let selEl = null;
+  spotList.querySelectorAll(".spot-item").forEach((el) => {
+    const on = Number(el.dataset.i) === spotSel;
+    el.classList.toggle("sel", on);
+    el.setAttribute("aria-selected", on ? "true" : "false");
+    if (on) selEl = el;
+  });
+  if (selEl) {
+    const top = selEl.offsetTop;
+    const bottom = top + selEl.offsetHeight;
+    if (top < spotList.scrollTop) spotList.scrollTop = top;
+    else if (bottom > spotList.scrollTop + spotList.clientHeight) spotList.scrollTop = bottom - spotList.clientHeight;
+  }
+}
+
+function renderSpot() {
+  let t = spotQ.value.trim();
+  spotList.innerHTML = "";
+  spotResults = [];
+  if (!t) {
+    spotList.appendChild(mk("div", "spot-empty", "Type a shortcut name, a site or a group \u2014 or an address like reddit.com. Type / for commands."));
+    spotSel = -1;
+    return;
+  }
+  if (t.charAt(0) === "/") {
+    const body = t.slice(1).trim();
+    const sp = body.search(/\s/);
+    const w = (sp < 0 ? body : body.slice(0, sp)).toLowerCase();
+    const q = sp < 0 ? "" : body.slice(sp + 1).trim();
+    if (!w || w === "help") {
+      const gs = spotGroupRows("");
+      spotResults.push({ kind: "cmd", cmd: SPOT_COMMANDS[0] });
+      spotList.appendChild(spotItem(spotResults[0], 0));
+      spotList.appendChild(spotInfo("Search \u2014 " + SPOT_SEARCH.map((s) => "/" + s.cmd).join(" "), SPOT_SEARCH.map((s) => s.name).join(" \u00b7 ") + " \u2014 add a query after the command, e.g. /yt lofi beats; Enter alone opens the site"));
+      if (gs.length) {
+        const gg = gs[0].group.toLowerCase().replace(/\s+/g, "");
+        spotList.appendChild(spotInfo("Open a group \u2014 " + gs.map((r) => "/" + r.group.toLowerCase().replace(/\s+/g, "")).join(" "), "type /" + gg + " to open all its links \u2014 add a number for the first N, e.g. /" + gg + " 2"));
+      }
+      spotSel = 0;
+      spotHighlight();
+      return;
+    }
+    const ex = SPOT_SEARCH.find((s) => s.cmd === w);
+    if (ex) {
+      spotResults.push({ kind: "search", s: ex, q: q });
+      spotList.appendChild(spotItem(spotResults[0], 0));
+      spotSel = 0;
+      spotHighlight();
+      return;
+    }
+    const cms = SPOT_COMMANDS.filter((c) => c.cmd.indexOf(w) === 0);
+    const grs = spotGroupRows(body) || [];
+    const sm = SPOT_SEARCH.filter((s) => s.cmd.indexOf(w) === 0);
+    if (cms.length || grs.length || sm.length) {
+      cms.forEach((c) => { spotResults.push({ kind: "cmd", cmd: c }); });
+      grs.forEach((r) => { spotResults.push(r); });
+      sm.forEach((s) => { spotResults.push({ kind: "search", s: s, q: "" }); });
+      spotResults.forEach((r, i) => { spotList.appendChild(spotItem(r, i)); });
+      spotSel = 0;
+      spotHighlight();
+      return;
+    }
+    t = body;
+    if (!t) { spotSel = -1; return; }
+  }
+  const matches = spotMatch(t);
+  const terms = t.toLowerCase().split(/\s+/).filter(Boolean);
+  matches.forEach((link) => {
+    spotResults.push({ kind: "link", link: link, kwHits: spotKwHits(link, terms) });
+  });
+  const du = directUrl(t);
+  if (du) spotResults.push({ kind: "url", url: du });
+  spotResults.push({ kind: "google", q: t });
+  if (!matches.length) {
+    spotList.appendChild(mk("div", "spot-empty", du
+      ? "No shortcut matches \u2014 Enter opens the address directly, or pick Google below."
+      : "No shortcut matches \u201C" + t + "\u201D \u2014 Enter searches Google."));
+  }
+  spotResults.forEach((r, i) => { spotList.appendChild(spotItem(r, i)); });
+  if (spotSel < 0 || spotSel >= spotResults.length) spotSel = 0;
+  spotHighlight();
+}
+
+function openSpot(typed) {
+  hideCtx();
+  spotOpen = true;
+  spotEl.hidden = false;
+  document.body.classList.add("spot-open");
+  spotQ.value = typed || "";
+  spotSel = 0;
+  renderSpot();
+  spotQ.focus();
+  try { spotQ.setSelectionRange(spotQ.value.length, spotQ.value.length); } catch (e) {}
+}
+
+function closeSpot() {
+  if (!spotOpen) return;
+  spotOpen = false;
+  spotEl.hidden = true;
+  document.body.classList.remove("spot-open");
+  spotQ.value = "";
+  spotList.innerHTML = "";
+  spotResults = [];
+  spotSel = 0;
+}
+
+function spotComplete() {
+  const r = spotResults[spotSel];
+  if (!r) return;
+  if (r.kind === "cmd") spotQ.value = "/" + r.cmd.cmd;
+  else if (r.kind === "search") spotQ.value = "/" + r.s.cmd + " " + r.q;
+  else if (r.kind === "grp") {
+    const mm = spotQ.value.trim().match(/\s+(\d+)\s*$/);
+    spotQ.value = "/" + r.group.toLowerCase() + " " + (mm ? mm[1] : "");
+  } else return;
+  spotSel = 0;
+  renderSpot();
+  spotQ.focus();
+  try { spotQ.setSelectionRange(spotQ.value.length, spotQ.value.length); } catch (e) {}
+}
+
+function spotMove(d) {
+  if (!spotResults.length) return;
+  spotSel = (spotSel + d + spotResults.length) % spotResults.length;
+  spotHighlight();
+}
+
+function spotRun(incognito) {
+  const r = spotResults[spotSel];
+  if (!r) return;
+  if (r.kind === "cmd") {
+    closeSpot();
+    if (r.cmd.cmd === "add") openEditor(-1);
+    else if (r.cmd.cmd === "help") openSpot("/");
+    return;
+  }
+  if (r.kind === "grp") {
+
+    closeSpot();
+    const blocked = [];
+    r.links.forEach((l) => {
+      try {
+        const w = window.open(l.src, "_blank");
+        if (w) { try { w.opener = null; } catch (e) {} }
+        else blocked.push(l.src);
+      } catch (e) { blocked.push(l.src); }
+    });
+    if (blocked.length) {
+      try { location.href = "speeddial-incognito:tabs%0A" + encodeURIComponent(blocked.join("\n")); } catch (e) {}
+    }
+    return;
+  }
+  let target = null;
+  if (r.kind === "google") target = "https://www.google.com/search?q=" + encodeURIComponent(r.q);
+  else if (r.kind === "search") target = r.q ? r.s.url + encodeURIComponent(r.q) : r.s.home;
+  else if (r.kind === "url") target = r.url;
+  else target = r.link.src;
+  closeSpot();
+  if (incognito) { openIncognito(target); return; }
+  window.location.href = target;
+}
+
+spotQ.addEventListener("input", () => { spotSel = 0; renderSpot(); });
+spotEl.addEventListener("mousedown", (e) => { if (e.target === spotEl) closeSpot(); });
+byId("searchOpen").addEventListener("click", () => { openSpot(""); });
+
+document.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open]")) return;
+  if (e.isComposing) return;
+  if (spotOpen) {
+    if (e.key === "Escape") { e.preventDefault(); closeSpot(); return; }
+    if (e.key === "Tab") { e.preventDefault(); spotComplete(); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); spotMove(1); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); spotMove(-1); return; }
+    if (e.key === "Enter") { e.preventDefault(); spotRun(e.ctrlKey || e.metaKey); return; }
+    return;
+  }
+  if (e.key === "Escape") { hideCtx(); return; }
+  const ae = document.activeElement;
+  const tag = (ae && ae.tagName) || "";
+  if (/INPUT|TEXTAREA|SELECT/.test(tag) || (ae && ae.isContentEditable)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "/") { e.preventDefault(); openSpot("/"); return; }
+  if (e.key.length === 1) {
+    if (tag === "BUTTON" && e.key === " ") return;
+    e.preventDefault();
+    openSpot(e.key);
+  }
+});
+
+let dropHoverEl = null;
+let autoDropEdit = false;
+function clearDropHover() { if (dropHoverEl) dropHoverEl.classList.remove("drop-hover"); dropHoverEl = null; }
+function abortAutoDrop() {
+  if (!autoDropEdit) return;
+  autoDropEdit = false;
+  cancelEdit();
+  render();
+}
+function dropSlotAt(x, y) {
+  const slots = document.querySelectorAll("#groups .slot");
+  for (let i = 0; i < slots.length; i++) {
+    const r = layoutRect(slots[i]);
+    if (x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height) return slots[i];
+  }
+  return null;
+}
+function dropNameFrom(dt, url) {
+  let name = "";
+  const html = dt.getData("text/html") || "";
+  if (html) {
+    try {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const a = doc.querySelector("a");
+      name = (a ? a.textContent : (doc.body ? doc.body.textContent : "")).replace(/\s+/g, " ").trim();
+    } catch (e) {}
+  }
+  if (!name) {
+    const plain = (dt.getData("text/plain") || "").split(/\r?\n/).filter(Boolean)[0] || "";
+    if (plain && plain !== url && !/^https?:\/\//i.test(plain)) name = plain.replace(/\s+/g, " ").trim();
+  }
+  if (!name) name = nameFromUrl(url) || url;
+  return name.slice(0, 80);
+}
+document.addEventListener("dragenter", (ev) => {
+  if (!editMode || !ev.dataTransfer) return;
+  ev.preventDefault();
+  const s = dropSlotAt(ev.clientX, ev.clientY);
+  if (s !== dropHoverEl) { clearDropHover(); dropHoverEl = s; if (s) s.classList.add("drop-hover"); }
+});
+document.addEventListener("dragover", (ev) => {
+  const dt = ev.dataTransfer;
+  if (!dt) return;
+  if (!editMode) {
+    ev.preventDefault();
+    try { dt.dropEffect = "copy"; } catch (e) {}
+    if (spotOpen) closeSpot();
+    hideCtx();
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (el && el.closest && el.closest("#groups") && !autoDropEdit) {
+      autoDropEdit = true;
+      startEdit();
+    }
+    return;
+  }
+  ev.preventDefault();
+  try { dt.dropEffect = "copy"; } catch (e) {}
+  const s = dropSlotAt(ev.clientX, ev.clientY);
+  if (s !== dropHoverEl) { clearDropHover(); dropHoverEl = s; if (s) s.classList.add("drop-hover"); }
+});
+document.addEventListener("dragleave", (ev) => {
+  if (ev.clientX <= 0 || ev.clientY <= 0 || !document.elementFromPoint(ev.clientX, ev.clientY)) {
+    clearDropHover();
+    if (autoDropEdit) abortAutoDrop();
+  }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || !autoDropEdit) return;
+  abortAutoDrop();
+}, true);
+document.addEventListener("drop", (ev) => {
+  const dt = ev.dataTransfer;
+  if (!dt) return;
+  if (!editMode) {
+    ev.preventDefault();
+    return;
+  }
+  ev.preventDefault();
+  let url = (dt.getData("text/uri-list") || "").split(/\r?\n/).filter((x) => { return x && x.charAt(0) !== "#"; })[0] || "";
+  if (!url) url = (dt.getData("text/plain") || "").split(/\r?\n/)[0] || "";
+  url = url.trim();
+  const slotEl = dropSlotAt(ev.clientX, ev.clientY) || dropHoverEl;
+  clearDropHover();
+  if (!/^https?:\/\//i.test(url)) { abortAutoDrop(); return; }
+  const name = dropNameFrom(dt, url);
+  let group = "", slot = -1;
+  if (slotEl) {
+    const gsec = slotEl.closest(".group");
+    if (gsec) {
+      group = gsec.dataset.group;
+      const grid = gsec.querySelector(".grid");
+      slot = Array.prototype.indexOf.call(grid.children, slotEl);
+    }
+  } else {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    const gsec = el && el.closest ? el.closest(".group") : null;
+    if (gsec) group = gsec.dataset.group;
+  }
+  if (autoDropEdit && !group) { abortAutoDrop(); return; }
+  if (!group) return;
+  const obj = { name: name, src: url, group: group };
+  pushUndo();
+  if (slot >= 0) { shiftSlots(group, slot, 1); obj.slot = slot; }
+  else obj.slot = endSlot(group);
+  links.push(obj);
+  if (groupOrder.indexOf(group) === -1) { groupOrder.push(group); saveGroups(); }
+  if (autoDropEdit) { autoDropEdit = false; saveEdit(); }
+  else { saveLinks(); render(); }
+});
+
+function stateSnapshot() { return JSON.stringify({ links: links, groupOrder: groupOrder }); }
+
+function restoreState(s) {
+  const o = JSON.parse(s);
+  links = o.links;
+  groupOrder = o.groupOrder;
+  links.forEach((l) => { if (!l.group) l.group = "Other"; });
+}
+
+function updateUndoBtn() {
+  const u = byId("editUndo");
+  if (u) u.disabled = !undoStack.length;
+}
+
+function pushUndo(snap) {
+  if (!editMode) return;
+  undoStack.push(snap || stateSnapshot());
+  if (undoStack.length > 100) undoStack.shift();
+  updateUndoBtn();
+}
+
+function applyEditMode() {
+  document.body.classList.toggle("editing", editMode);
+  document.body.classList.toggle("drop-arming", !!autoDropEdit && editMode);
+  const b = byId("editBtn");
+  if (b) {
+    const lbl = b.querySelector(".lbl");
+    if (lbl) lbl.textContent = editMode ? "Save" : "Layout";
+    b.setAttribute("aria-pressed", editMode ? "true" : "false");
+    b.classList.toggle("on", editMode);
+  }
+  byId("editUndo").hidden = !editMode;
+  byId("editCancel").hidden = !editMode;
+  byId("layoutLegend").hidden = !editMode;
+  updateUndoBtn();
+  render();
+
+}
+
+function startEdit() {
+  if (editMode) return;
+  editMode = true;
+  editDraft = stateSnapshot();
+  undoStack = [];
+  applyEditMode();
+}
+
+function saveEdit() {
+  if (!editMode) return;
+  autoDropEdit = false;
+  editMode = false;
+  saveLinks();
+  saveGroups();
+  editDraft = null;
+  undoStack = [];
+  applyEditMode();
+}
+
+function cancelEdit() {
+  if (!editMode) return;
+  autoDropEdit = false;
+  if (editDraft) restoreState(editDraft);
+  editMode = false;
+  editDraft = null;
+  undoStack = [];
+  applyEditMode();
+}
+
+function undoEdit() {
+  if (!editMode || !undoStack.length) return;
+  restoreState(undoStack.pop());
+  updateUndoBtn();
+  render();
+
+}
+
+byId("editBtn").addEventListener("click", () => {
+  if (editMode) saveEdit(); else startEdit();
+});
+byId("editCancel").addEventListener("click", cancelEdit);
+byId("editUndo").addEventListener("click", undoEdit);
+window.addEventListener("keydown", (e) => {
+  if (!editMode || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+  const tg = (e.target && e.target.tagName) || "";
+  if (/INPUT|TEXTAREA|SELECT/.test(tg) || (e.target && e.target.isContentEditable)) return;
+  e.preventDefault();
+  undoEdit();
+});
+
+function computeUIScale() {
+  let z = 1;
+  try {
+    const sw = (window.screen && window.screen.width) || window.innerWidth || 1920;
+    const sh = (window.screen && window.screen.height) || window.innerHeight || 1080;
+    z = Math.min(sw / 1920, sh / 1080);
+    z = Math.max(1, Math.min(1.5, z));
+    z = Math.round(z * 100) / 100;
+  } catch (e) { z = 1; }
+  return z;
+}
+function applyUIScale() {
+  const z = computeUIScale();
+  if (window.__uiScale === z) return;
+  window.__uiScale = z;
+  document.documentElement.style.setProperty("--z", String(z));
+  if (editMode) render();
+}
+window.addEventListener("resize", applyUIScale);
+
+let slotResizeT = 0;
+window.addEventListener("resize", () => {
+  if (!editMode) return;
+  clearTimeout(slotResizeT);
+  slotResizeT = setTimeout(() => { if (editMode && !press) render(); }, 180);
+});
+setInterval(applyUIScale, 800);
+applyUIScale();
+
+render();
+applyEditMode();
+</script></body></html>
