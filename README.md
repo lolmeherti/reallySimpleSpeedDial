@@ -43,7 +43,7 @@ Click **Edit** (`Undo`, `Cancel`, and `Save` appear in the top right).
 
 ### Cards & layout
 - Automatic favicons, or set a custom Icon URL.
-- **… → Google favicons** — on: Google's favicon service. Off: site's own `/favicon.ico`, else a letter tile.
+- **… → Favicons** — off: letter tiles only.
 - Middle-click opens in a new tab.
 - Right-click opens `Edit...` and `Duplicate`. `Delete` is inside the edit dialog. (`Shift + Right-click` opens the browser menu.)
 

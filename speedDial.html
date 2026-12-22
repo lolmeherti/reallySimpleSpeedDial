@@ -609,11 +609,11 @@ function saveIconMap() {
   try { localStorage.setItem(ICON_KEY, JSON.stringify(iconMap)); } catch (e) {}
 }
 
-let googleFavicons = true;
-try { googleFavicons = localStorage.getItem("speedDial.googleFavicons.v1") !== "0"; } catch (e) {}
-function toggleGoogleFavicons() {
-  googleFavicons = !googleFavicons;
-  try { localStorage.setItem("speedDial.googleFavicons.v1", googleFavicons ? "1" : "0"); } catch (e) {}
+let faviconsOn = true;
+try { faviconsOn = (localStorage.getItem("speedDial.favicons.v1") || localStorage.getItem("speedDial.googleFavicons.v1")) !== "0"; } catch (e) {}
+function toggleFavicons() {
+  faviconsOn = !faviconsOn;
+  try { localStorage.setItem("speedDial.favicons.v1", faviconsOn ? "1" : "0"); localStorage.removeItem("speedDial.googleFavicons.v1"); } catch (e) {}
   iconMap = {};
   saveIconMap();
   render();
@@ -650,6 +650,7 @@ function byId(id) { return document.getElementById(id); }
 
 function makeIcon(link) {
   const box = mk("span", "ico");
+  if (!faviconsOn) { mono(); return box; }
   const host = hostOf(link.src);
   let origin = "";
   try { origin = new URL(link.src).origin; } catch (e) {}
@@ -659,12 +660,12 @@ function makeIcon(link) {
 
   if (link.favicon) push(link.favicon);
   const cachedIcon = iconMap[host];
-  if (cachedIcon && (googleFavicons || cachedIcon.indexOf("/s2/favicons") === -1)) push(cachedIcon);
+  if (cachedIcon) push(cachedIcon);
 
   const bareHost = host.split(":")[0];
   const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(bareHost) || bareHost === "localhost" || bareHost.indexOf(".") === -1;
   const demoHost = /(^|\.)example\.(com|org|net)$/.test(bareHost);
-  if (!isIp && !demoHost && googleFavicons) push("https://www.google.com/s2/favicons?sz=64&domain=" + encodeURIComponent(host));
+  if (!isIp && !demoHost) push("https://www.google.com/s2/favicons?sz=64&domain=" + encodeURIComponent(host));
   if (origin && !demoHost) push(origin + "/favicon.ico");
 
   function mono() {
@@ -688,6 +689,7 @@ function makeIcon(link) {
   }
   img.onload = () => {
     if (!img.naturalWidth) { next(); return; }
+    if (img.naturalWidth <= 16 && String(img.src).indexOf("/s2/favicons") !== -1) { next(); return; }
     if (iconMap[host] !== img.src) { iconMap[host] = img.src; saveIconMap(); }
   };
   img.onerror = next;
@@ -1650,7 +1652,7 @@ byId("moreBtn").addEventListener("click", (ev) => {
     "-",
     { label: "New group\u2026", run: () => { openGroupDlg("new"); } },
     "-",
-    { label: "Google favicons", sub: "off: site's own icon or letter", toggle: () => googleFavicons, run: toggleGoogleFavicons },
+    { label: "Favicons", toggle: () => faviconsOn, run: toggleFavicons },
     "-",
     { label: "Reset to built-in list", danger: true, run: () => {
         if (window.confirm("Reset all shortcuts to the built-in list? Edits saved in this browser will be lost.")) {
